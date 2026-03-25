@@ -1,0 +1,13 @@
+{
+  "name": "courtroom-multi-ai-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A multi-agent courtroom demo powered by real OpenAI API calls.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "openai": "^6.6.0"
+  }
+}

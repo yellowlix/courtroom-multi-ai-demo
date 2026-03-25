@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>多 AI 协作模拟法庭 - 温暖雅致看板</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Noto+Serif+SC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    @view-transition {
+      navigation: auto;
+    }
+
+    :root {
+      --bg: #f2ecdf;
+      --paper: rgba(255, 250, 240, 0.72);
+      --paper-strong: rgba(255, 255, 252, 0.92);
+      --ink: #26170f;
+      --muted: #6c5446;
+      --accent: #8f2323;
+      --gold: #a78342;
+      --green: #285943;
+      --blue: #486a93;
+      --border: rgba(56, 31, 16, 0.12);
+      --shadow: 0 12px 40px rgba(61, 33, 17, 0.08);
+      --shadow-strong: 0 20px 50px rgba(61, 33, 17, 0.12);
+    }
+
+    body {
+      font-family: "Noto Serif SC", serif;
+      color: var(--ink);
+    }
+
+    .court-bg {
+      background:
+        radial-gradient(circle at 10% 10%, rgba(167, 131, 66, 0.12), transparent 40%),
+        radial-gradient(circle at 90% 90%, rgba(143, 35, 35, 0.08), transparent 40%),
+        linear-gradient(135deg, #f7f2e6 0%, #e7dcc8 100%);
+    }
+
+    .grid-overlay::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(63, 42, 29, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(63, 42, 29, 0.02) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .parchment-card {
+      background: var(--paper);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      transition: all 240ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .timeline-card {
+      opacity: 0;
+      transform: translateY(16px);
+      animation: rise 480ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+
+    .timeline-card.is-selected {
+      border-color: rgba(143, 35, 35, 0.34) !important;
+      background: var(--paper-strong) !important;
+      box-shadow: var(--shadow-strong);
+      transform: translateY(-2px);
+    }
+
+    .timeline-card.streaming {
+      border-color: rgba(143, 35, 35, 0.22);
+      background: rgba(255, 255, 255, 0.84);
+    }
+
+    .timeline-card.placeholder {
+      opacity: 1;
+      transform: none;
+      animation: none;
+      background: rgba(255, 252, 247, 0.34);
+      border-style: dashed;
+      box-shadow: none;
+    }
+
+    .phase-slot {
+      position: relative;
+      min-height: 240px;
+      padding: 8px 0 10px 22px;
+      border-top: 1px solid rgba(56, 31, 16, 0.05);
+    }
+
+    .phase-slot:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+
+    .phase-slot::before {
+      content: "";
+      position: absolute;
+      left: 6px;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: linear-gradient(
+        to bottom,
+        rgba(167, 131, 66, 0),
+        rgba(167, 131, 66, 0.26) 15%,
+        rgba(167, 131, 66, 0.26) 85%,
+        rgba(167, 131, 66, 0)
+      );
+    }
+
+    .phase-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: rgba(108, 84, 70, 0.88);
+    }
+
+    .phase-label::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(167, 131, 66, 0.28);
+      background: rgba(255, 255, 255, 0.84);
+      box-shadow: 0 0 0 4px rgba(167, 131, 66, 0.06);
+    }
+
+    .phase-hint {
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      color: rgba(108, 84, 70, 0.66);
+    }
+
+    .phase-slot-body {
+      min-height: 170px;
+    }
+
+    .phase-ghost {
+      height: 100%;
+      min-height: 150px;
+      border-radius: 24px;
+      border: 1px dashed rgba(56, 31, 16, 0.08);
+      background: rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: rgba(108, 84, 70, 0.5);
+      font-size: 12px;
+      line-height: 1.8;
+    }
+
+    .tone-prosecution {
+      background:
+        linear-gradient(180deg, rgba(72, 106, 147, 0.08), rgba(255, 250, 240, 0.72));
+    }
+
+    .tone-bench {
+      background:
+        linear-gradient(180deg, rgba(167, 131, 66, 0.08), rgba(255, 250, 240, 0.78));
+    }
+
+    .tone-defense {
+      background:
+        linear-gradient(180deg, rgba(40, 89, 67, 0.08), rgba(255, 250, 240, 0.76));
+    }
+
+    .tone-verdict {
+      box-shadow: 0 20px 50px rgba(167, 131, 66, 0.16);
+    }
+
+    .pulse-dot::after {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-left: 8px;
+      animation: pulse 1.8s infinite;
+    }
+
+    .stream-skeleton {
+      display: grid;
+      gap: 10px;
+    }
+
+    .stream-line {
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(38, 23, 15, 0.05), rgba(38, 23, 15, 0.11), rgba(38, 23, 15, 0.05));
+      background-size: 220% 100%;
+      animation: shimmer 1.9s linear infinite;
+    }
+
+    .stream-line:nth-child(2) {
+      width: 88%;
+    }
+
+    .stream-line:nth-child(3) {
+      width: 74%;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .status-pending {
+      color: rgba(108, 84, 70, 0.9);
+      background: rgba(108, 84, 70, 0.07);
+      border: 1px solid rgba(108, 84, 70, 0.12);
+    }
+
+    .status-live {
+      color: var(--accent);
+      background: rgba(143, 35, 35, 0.08);
+      border: 1px solid rgba(143, 35, 35, 0.14);
+    }
+
+    .status-done {
+      color: var(--green);
+      background: rgba(40, 89, 67, 0.08);
+      border: 1px solid rgba(40, 89, 67, 0.14);
+    }
+
+    .custom-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(56, 31, 16, 0.2) transparent;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(38, 23, 15, 0.12);
+      border-radius: 10px;
+    }
+
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .custom-scroll::-webkit-scrollbar-button {
+      width: 0;
+      height: 0;
+      display: none;
+    }
+
+    .case-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(56, 31, 16, 0.34) transparent;
+    }
+
+    .case-scroll::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .case-scroll::-webkit-scrollbar-track {
+      background: transparent;
+      border-radius: 999px;
+    }
+
+    .case-scroll::-webkit-scrollbar-thumb {
+      background: rgba(56, 31, 16, 0.32);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: padding-box;
+    }
+
+    .case-scroll::-webkit-scrollbar-button {
+      width: 0;
+      height: 0;
+      display: none;
+    }
+
+    .code-block {
+      font-family: "Noto Serif SC", serif;
+      font-weight: 400;
+      letter-spacing: 0.01em;
+    }
+
+    .preview-content {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 8;
+      overflow: hidden;
+      min-height: 96px;
+      position: relative;
+    }
+
+    .preview-content::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 36px;
+      background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 250, 240, 0.92));
+      pointer-events: none;
+    }
+
+    @keyframes rise {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.6); opacity: 0.32; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -20% 0; }
+    }
+
+    @media (max-width: 1360px) {
+      #appShell {
+        height: auto;
+        min-height: 100vh;
+      }
+
+      #contentShell {
+        flex-direction: column;
+      }
+
+      #controlSidebar,
+      #inspector {
+        width: 100%;
+      }
+
+      #boardShell {
+        min-height: 880px;
+      }
+    }
+
+    @media (max-width: 960px) {
+      #boardGrid {
+        grid-template-columns: 1fr;
+      }
+
+      #headerBar {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 18px;
+      }
+
+      #headerActions {
+        width: 100%;
+        flex-wrap: wrap;
+      }
+
+      #headerActions button,
+      #headerModelBox {
+        width: 100%;
+      }
+
+      #boardShell {
+        min-height: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="min-h-screen court-bg grid-overlay text-[#26170f] relative overflow-hidden">
+    <div id="appShell" class="h-screen flex flex-col relative z-10">
+      <header id="headerBar" class="bg-white/30 backdrop-blur-lg border-b border-[rgba(56,31,16,0.08)] px-8 py-5 flex items-center justify-between">
+        <div class="flex items-center gap-8">
+          <div>
+            <div class="flex items-center gap-2 text-[11px] tracking-[0.25em] uppercase text-[#6c5446]/80 mb-1">
+              <iconify-icon icon="lucide:gavel" class="text-[#8f2323]"></iconify-icon>
+              Educational Multi-Agent Trial
+            </div>
+            <h1 class="font-['Cormorant_Garamond'] font-bold text-3xl leading-none tracking-tight">多 AI 协作模拟法庭</h1>
+          </div>
+          <div class="hidden md:block h-10 w-px bg-[rgba(56,31,16,0.1)]"></div>
+          <div id="headerModelBox" class="flex flex-col">
+            <span class="text-[10px] tracking-widest text-[#6c5446]/70 uppercase font-bold">Current Model</span>
+            <input id="modelInput" type="text" value="doubao-seed-2-0-pro-260215" class="bg-transparent border-none p-0 text-[#26170f] font-['Cormorant_Garamond'] text-lg font-bold focus:ring-0 focus:outline-none w-72">
+          </div>
+        </div>
+        <div id="headerActions" class="flex items-center gap-4">
+          <button id="sampleBtn" class="px-5 py-2.5 rounded-full border border-[rgba(63,42,29,0.15)] text-xs font-bold tracking-wide text-[#6c5446] hover:bg-white/50 transition-all">
+            更换案情样本
+          </button>
+          <button id="runBtn" class="px-8 py-2.5 rounded-full bg-[#8f2323] text-white text-xs font-bold tracking-[0.18em] uppercase hover:bg-[#7b1717] transition-all shadow-lg hover:shadow-xl active:scale-95">
+            开始模拟庭审
+          </button>
+        </div>
+      </header>
+
+      <div id="contentShell" class="flex-1 flex overflow-hidden min-h-0">
+        <aside id="controlSidebar" class="w-[340px] border-r border-[rgba(56,31,16,0.06)] bg-[#fdfaf5]/40 flex flex-col">
+          <div class="p-8 flex-1 overflow-auto custom-scroll space-y-10">
+            <section>
+              <h4 class="text-[11px] tracking-[0.2em] uppercase text-[#a78342] mb-5 font-bold flex items-center gap-2">
+                <iconify-icon icon="lucide:file-text" class="text-lg"></iconify-icon>
+                案情摘要
+              </h4>
+              <textarea id="caseInput" class="case-scroll w-full bg-white/40 rounded-[24px] border border-[rgba(56,31,16,0.08)] p-5 text-[15px] leading-relaxed text-[#26170f] focus:ring-2 focus:ring-[#8f2323]/20 focus:border-[#8f2323]/30 outline-none min-h-[260px] transition-all shadow-sm">2026年3月，某科技公司财务主管李明被指控在项目招标期间收受供应商礼品与转账共计8万元，并在审批流程中倾向该供应商。李明辩称这笔钱是私人借款，审批结果也经过团队集体讨论。现有证据包括银行转账记录、聊天截图、两名同事证言以及供应商的口供，但其中一名证人的说法前后不一致。</textarea>
+            </section>
+
+            <section>
+              <h4 class="text-[11px] tracking-[0.2em] uppercase text-[#a78342] mb-5 font-bold flex items-center gap-2">
+                <iconify-icon icon="lucide:info" class="text-lg"></iconify-icon>
+                实时状态
+              </h4>
+              <div id="statusBox" class="text-[13px] leading-relaxed p-5 rounded-[20px] bg-white/30 border border-[rgba(56,31,16,0.06)] text-[#6c5446]">
+                庭审尚未开启。点击右上角“开始模拟庭审”后，法庭席位会先进入待命，再逐轮切换到实时生成状态。
+              </div>
+            </section>
+
+            <section>
+              <h4 class="text-[11px] tracking-[0.2em] uppercase text-[#a78342] mb-4 font-bold">Agent 配置</h4>
+              <div class="flex flex-wrap gap-2">
+                <span class="px-3 py-1.5 rounded-full bg-[#a78342]/10 text-[#a78342] text-[10px] font-bold tracking-wider border border-[#a78342]/20">书记员</span>
+                <span class="px-3 py-1.5 rounded-full bg-[#8f2323]/10 text-[#8f2323] text-[10px] font-bold tracking-wider border border-[#8f2323]/20">控方双轮</span>
+                <span class="px-3 py-1.5 rounded-full bg-[#285943]/10 text-[#285943] text-[10px] font-bold tracking-wider border border-[#285943]/20">辩方回应</span>
+                <span class="px-3 py-1.5 rounded-full bg-[#486a93]/10 text-[#486a93] text-[10px] font-bold tracking-wider border border-[#486a93]/20">法官裁判</span>
+              </div>
+            </section>
+
+            <section>
+              <h4 class="text-[11px] tracking-[0.2em] uppercase text-[#a78342] mb-4 font-bold flex items-center gap-2">
+                <iconify-icon icon="lucide:sparkles" class="text-lg"></iconify-icon>
+                观看方式
+              </h4>
+              <p class="text-[13px] leading-7 text-[#6c5446]">
+                中央三栏对应控方、法庭、辩方。点击任一发言卡片，右侧会显示该轮完整的 System Prompt、User Prompt 和上下文继承链。
+              </p>
+            </section>
+          </div>
+        </aside>
+
+        <main id="boardShell" class="flex-1 flex flex-col overflow-hidden relative bg-white/5 min-h-0">
+          <div id="boardGrid" class="grid grid-cols-3 h-full overflow-hidden min-h-0">
+            <section class="flex flex-col border-r border-[rgba(56,31,16,0.04)] min-h-0">
+              <header class="px-6 py-4 bg-[#8f2323]/5 border-b border-[rgba(56,31,16,0.04)] flex items-center justify-between">
+                <h3 class="font-bold text-[11px] uppercase tracking-[0.15em] text-[#8f2323] flex items-center gap-2.5">
+                  <iconify-icon icon="lucide:swords"></iconify-icon>
+                  控方观点
+                </h3>
+                <span class="text-[10px] font-medium text-[#8f2323]/60">Prosecution</span>
+              </header>
+              <div id="prosecutionCol" class="flex-1 overflow-y-auto p-6 custom-scroll min-h-0"></div>
+            </section>
+
+            <section class="flex flex-col bg-white/10 border-r border-[rgba(56,31,16,0.04)] min-h-0">
+              <header class="px-6 py-4 bg-[#a78342]/5 border-b border-[rgba(56,31,16,0.04)] flex items-center justify-between">
+                <h3 class="font-bold text-[11px] uppercase tracking-[0.15em] text-[#a78342] flex items-center gap-2.5">
+                  <iconify-icon icon="lucide:balance-scale"></iconify-icon>
+                  法庭席位
+                </h3>
+                <span class="text-[10px] font-medium text-[#a78342]/60">The Bench</span>
+              </header>
+              <div id="benchCol" class="flex-1 overflow-y-auto p-6 custom-scroll min-h-0"></div>
+            </section>
+
+            <section class="flex flex-col min-h-0">
+              <header class="px-6 py-4 bg-[#285943]/5 border-b border-[rgba(56,31,16,0.04)] flex items-center justify-between">
+                <h3 class="font-bold text-[11px] uppercase tracking-[0.15em] text-[#285943] flex items-center gap-2.5">
+                  <iconify-icon icon="lucide:shield-check"></iconify-icon>
+                  辩方陈述
+                </h3>
+                <span class="text-[10px] font-medium text-[#285943]/60">Defense</span>
+              </header>
+              <div id="defenseCol" class="flex-1 overflow-y-auto p-6 custom-scroll min-h-0"></div>
+            </section>
+          </div>
+        </main>
+
+        <aside id="inspector" class="w-[440px] border-l border-[rgba(56,31,16,0.08)] bg-white/60 backdrop-blur-2xl flex flex-col shadow-[-20px_0_50px_rgba(38,23,15,0.03)]">
+          <header class="p-8 border-b border-[rgba(56,31,16,0.05)]">
+            <div class="flex items-center justify-between mb-3">
+              <h2 id="inspectorTitle" class="font-['Cormorant_Garamond'] text-3xl font-bold tracking-tight text-[#26170f]">Prompt Inspector</h2>
+              <iconify-icon icon="lucide:panel-right-open" class="text-2xl text-[#6c5446]/40"></iconify-icon>
+            </div>
+            <div id="inspectorMeta" class="flex flex-wrap gap-2"></div>
+          </header>
+          <div id="inspectorBody" class="flex-1 overflow-y-auto p-8 custom-scroll"></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const caseInput = document.getElementById("caseInput");
+    const modelInput = document.getElementById("modelInput");
+    const runBtn = document.getElementById("runBtn");
+    const sampleBtn = document.getElementById("sampleBtn");
+    const statusBox = document.getElementById("statusBox");
+    const prosecutionCol = document.getElementById("prosecutionCol");
+    const benchCol = document.getElementById("benchCol");
+    const defenseCol = document.getElementById("defenseCol");
+    const inspectorTitle = document.getElementById("inspectorTitle");
+    const inspectorMeta = document.getElementById("inspectorMeta");
+    const inspectorBody = document.getElementById("inspectorBody");
+
+    const phaseDefinitions = [
+      { order: 1, phase: "阶段一", hint: "书记员整理案情" },
+      { order: 2, phase: "阶段二", hint: "检方首轮陈词" },
+      { order: 3, phase: "阶段三", hint: "辩方回应质证" },
+      { order: 4, phase: "阶段四", hint: "检方再次回应" },
+      { order: 5, phase: "阶段五", hint: "法官综合裁判" }
+    ];
+
+    const plannedRounds = [
+      {
+        name: "书记员 AI",
+        phase: "阶段一",
+        order: 1,
+        column: "bench",
+        role: "整理案情与争点，为后续角色准备中立上下文。"
+      },
+      {
+        name: "检察官 AI",
+        phase: "阶段二",
+        order: 2,
+        column: "prosecution",
+        role: "发表首轮公诉意见，建立指控链。"
+      },
+      {
+        name: "辩护律师 AI",
+        phase: "阶段三",
+        order: 3,
+        column: "defense",
+        role: "针对检方论点逐点反驳，提出合理怀疑。"
+      },
+      {
+        name: "检察官 AI（再回应）",
+        phase: "阶段四",
+        order: 4,
+        column: "prosecution",
+        role: "回应辩方质疑，补强检方论证。"
+      },
+      {
+        name: "法官 AI",
+        phase: "阶段五",
+        order: 5,
+        column: "bench",
+        role: "比较控辩双方观点，给出裁判意见。"
+      }
+    ];
+
+    const samples = [
+      "2026年3月，某科技公司财务主管李明被指控在项目招标期间收受供应商礼品与转账共计8万元，并在审批流程中倾向该供应商。李明辩称这笔钱是私人借款，审批结果也经过团队集体讨论。现有证据包括银行转账记录、聊天截图、两名同事证言以及供应商的口供，但其中一名证人的说法前后不一致。",
+      "某高校实验室研究员周岚被控泄露尚未公开的算法数据给外部创业团队，导致校企合作项目受损。周岚表示自己只是分享了公开论文思路，没有提供核心参数。证据包括一段会议录音、邮件往来、服务器下载日志以及创业团队成员证言。争议焦点在于下载日志是否能直接证明其主观故意。",
+      "某电商平台运营负责人陈航被投诉操纵促销排名，优先展示与其私下合作的商家。平台风控系统发现异常流量切换记录，但陈航主张排名波动由测试实验导致。现有材料包括后台操作日志、商家转账凭证、测试计划文档和三名员工证词，其中一份日志存在缺失。"
+    ];
+
+    const agentStore = new Map();
+    const cardStore = new Map();
+    const slotStore = new Map();
+    let selectedAgentName = null;
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function setStatus(message, tone = "neutral") {
+      const toneStyles = {
+        neutral: {
+          fg: "#6c5446",
+          bg: "rgba(255,255,255,0.32)",
+          border: "rgba(56,31,16,0.06)"
+        },
+        success: {
+          fg: "#285943",
+          bg: "rgba(40,89,67,0.06)",
+          border: "rgba(40,89,67,0.12)"
+        },
+        error: {
+          fg: "#8f2323",
+          bg: "rgba(143,35,35,0.06)",
+          border: "rgba(143,35,35,0.12)"
+        }
+      };
+      const styles = toneStyles[tone] || toneStyles.neutral;
+      statusBox.style.color = styles.fg;
+      statusBox.style.background = styles.bg;
+      statusBox.style.borderColor = styles.border;
+      statusBox.textContent = message;
+    }
+
+    function getColumnElement(column) {
+      if (column === "prosecution") return prosecutionCol;
+      if (column === "defense") return defenseCol;
+      return benchCol;
+    }
+
+    function getRoundMeta(agentName) {
+      return plannedRounds.find((round) => round.name === agentName) || null;
+    }
+
+    function getSlotBody(column, order) {
+      return slotStore.get(`${column}-${order}`) || null;
+    }
+
+    function getToneClass(agentName, verdict) {
+      if (verdict) return "tone-bench tone-verdict";
+      if (agentName.includes("检察官")) return "tone-prosecution";
+      if (agentName.includes("辩护")) return "tone-defense";
+      return "tone-bench";
+    }
+
+    function getPreviewText(content) {
+      const normalized = String(content || "").replace(/\n{3,}/g, "\n\n").trim();
+      if (!normalized) {
+        return "";
+      }
+      const preview = normalized.slice(0, 220);
+      return normalized.length > 220 ? `${preview.trimEnd()}...` : preview;
+    }
+
+    function upsertAgent(agent) {
+      const current = agentStore.get(agent.name) || {};
+      agentStore.set(agent.name, {
+        ...current,
+        ...agent,
+        content: agent.content ?? current.content ?? "",
+        prompts: agent.prompts ?? current.prompts
+      });
+    }
+
+    function renderInspector(agent) {
+      if (!agent) {
+        inspectorTitle.textContent = "Prompt Inspector";
+        inspectorMeta.innerHTML = `
+          <span class="px-3 py-1 rounded-full border border-[rgba(108,84,70,0.16)] bg-[rgba(108,84,70,0.05)] text-[#6c5446] text-[10px] font-bold uppercase tracking-widest">
+            等待选择轮次
+          </span>
+        `;
+        inspectorBody.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center opacity-45 italic space-y-4">
+            <iconify-icon icon="lucide:scroll-text" class="text-4xl"></iconify-icon>
+            <p class="text-sm leading-relaxed">
+              点击任一发言卡片，右侧会显示该代理的角色设定、上下文继承链、System Prompt、User Prompt 与当前输出。
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      const prompts = agent.prompts || {};
+      const sources = prompts.contextSources || [];
+      inspectorTitle.textContent = agent.name;
+      inspectorMeta.innerHTML = `
+        <span class="px-3 py-1 rounded-full border border-[#8f2323]/20 bg-[#8f2323]/5 text-[#8f2323] text-[10px] font-bold uppercase tracking-widest">${escapeHtml(agent.phase || "")}</span>
+        <span class="px-3 py-1 rounded-full border border-[#6c5446]/20 bg-[#6c5446]/5 text-[#6c5446] text-[10px] font-medium">${escapeHtml(agent.model || "")}</span>
+        <span class="px-3 py-1 rounded-full border border-[#a78342]/20 bg-[#a78342]/5 text-[#a78342] text-[10px] font-medium">继承 ${Number(prompts.contextCount || 0)} 轮上下文</span>
+      `;
+
+      inspectorBody.innerHTML = `
+        <div class="space-y-10">
+          <section>
+            <h3 class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a78342] mb-4">角色使命 / Role Mission</h3>
+            <p class="text-[14px] leading-relaxed text-[#26170f] font-medium">${escapeHtml(agent.role || "")}</p>
+          </section>
+
+          <section>
+            <h3 class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a78342] mb-4">上下文追溯 / Lineage</h3>
+            <div class="flex flex-wrap gap-2">
+              ${sources.length
+                ? sources.map((source) => `<span class="px-2 py-1 rounded-md bg-[#26170f]/5 text-[10px] text-[#26170f] border border-[rgba(38,23,15,0.05)]">${escapeHtml(source)}</span>`).join("")
+                : '<span class="text-[11px] text-[#6c5446] italic">仅原始案件资料</span>'}
+            </div>
+          </section>
+
+          <section class="space-y-6">
+            <div>
+              <h3 class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a78342] mb-3">System Prompt</h3>
+              <pre class="code-block text-[12px] p-5 rounded-[20px] bg-[#26170f]/[0.03] text-[#26170f] whitespace-pre-wrap leading-relaxed border border-[rgba(38,23,15,0.03)]">${escapeHtml(prompts.systemPrompt || "")}</pre>
+            </div>
+
+            <div>
+              <h3 class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a78342] mb-3">User Prompt</h3>
+              <pre class="code-block text-[12px] p-5 rounded-[20px] bg-[#26170f]/[0.03] text-[#26170f] whitespace-pre-wrap leading-relaxed border border-[rgba(38,23,15,0.03)]">${escapeHtml(prompts.userPrompt || "")}</pre>
+            </div>
+          </section>
+
+          <section>
+            <h3 class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a78342] mb-3">当前输出 / Live Output</h3>
+            <pre class="code-block text-[12px] p-5 rounded-[20px] bg-[#26170f]/[0.03] text-[#26170f] whitespace-pre-wrap leading-relaxed border border-[rgba(38,23,15,0.03)]">${escapeHtml(agent.content || "该轮尚未开始生成正文。")}</pre>
+          </section>
+        </div>
+      `;
+    }
+
+    function selectAgent(agentName) {
+      selectedAgentName = agentName;
+      for (const [name, card] of cardStore.entries()) {
+        card.classList.toggle("is-selected", name === agentName);
+      }
+      renderInspector(agentStore.get(agentName));
+    }
+
+    function renderPhaseLanes() {
+      slotStore.clear();
+      for (const columnName of ["prosecution", "bench", "defense"]) {
+        const column = getColumnElement(columnName);
+        column.innerHTML = "";
+        for (const phaseDef of phaseDefinitions) {
+          const slot = document.createElement("section");
+          slot.className = "phase-slot";
+          slot.innerHTML = `
+            <div class="phase-label">${escapeHtml(phaseDef.phase)}</div>
+            <div class="phase-hint">${escapeHtml(phaseDef.hint)}</div>
+            <div class="phase-slot-body mt-4"></div>
+          `;
+          column.appendChild(slot);
+          slotStore.set(`${columnName}-${phaseDef.order}`, slot.querySelector(".phase-slot-body"));
+        }
+      }
+    }
+
+    function renderEmptyGhosts() {
+      for (const phaseDef of phaseDefinitions) {
+        for (const columnName of ["prosecution", "bench", "defense"]) {
+          const body = getSlotBody(columnName, phaseDef.order);
+          if (!body) continue;
+          const planned = plannedRounds.find((round) => round.column === columnName && round.order === phaseDef.order);
+          if (planned) continue;
+          body.innerHTML = `
+            <div class="phase-ghost">
+              该时段由其他席位主导发言，
+              <br>
+              本栏保持留白以呈现庭审时序。
+            </div>
+          `;
+        }
+      }
+    }
+
+    function clearBoard() {
+      cardStore.clear();
+      renderPhaseLanes();
+      renderEmptyGhosts();
+    }
+
+    function renderPlaceholders() {
+      clearBoard();
+      for (const round of plannedRounds) {
+        const slotBody = getSlotBody(round.column, round.order);
+        if (!slotBody) continue;
+        const card = document.createElement("article");
+        card.className = "timeline-card placeholder parchment-card rounded-[28px] p-6 border border-[rgba(56,31,16,0.08)]";
+        card.dataset.agentName = round.name;
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-4">
+            <span class="text-[10px] text-[#6c5446]/60 font-bold uppercase tracking-[0.15em]">${escapeHtml(round.phase)}</span>
+            <span class="status-badge status-pending">待命中</span>
+          </div>
+          <h3 class="font-['Cormorant_Garamond'] text-2xl font-bold mb-2 tracking-tight">${escapeHtml(round.name)}</h3>
+          <p class="text-[13px] leading-7 text-[#6c5446] mb-5">${escapeHtml(round.role)}</p>
+          <div class="stream-skeleton">
+            <div class="stream-line"></div>
+            <div class="stream-line"></div>
+            <div class="stream-line"></div>
+          </div>
+          <div class="mt-6 pt-5 border-t border-[rgba(56,31,16,0.04)] flex items-center justify-between">
+            <span class="text-[10px] uppercase tracking-[0.18em] text-[#6c5446]/65">Awaiting Court Call</span>
+            <iconify-icon icon="lucide:hourglass" class="text-[#6c5446]/40"></iconify-icon>
+          </div>
+        `;
+        slotBody.innerHTML = "";
+        slotBody.appendChild(card);
+        cardStore.set(round.name, card);
+      }
+    }
+
+    function bindCardInteractions(card, agentName) {
+      card.addEventListener("click", () => selectAgent(agentName));
+      card.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          selectAgent(agentName);
+        }
+      });
+    }
+
+    function promoteCard(agent) {
+      upsertAgent(agent);
+      let card = cardStore.get(agent.name);
+      if (!card) {
+        const meta = getRoundMeta(agent.name);
+        if (!meta) return;
+        const slotBody = getSlotBody(meta.column, meta.order);
+        if (!slotBody) return;
+        card = document.createElement("article");
+        card.dataset.agentName = agent.name;
+        slotBody.innerHTML = "";
+        slotBody.appendChild(card);
+        cardStore.set(agent.name, card);
+      }
+
+      card.className = `timeline-card parchment-card rounded-[28px] p-6 cursor-pointer border border-[rgba(56,31,16,0.1)] hover:border-[#8f2323]/35 streaming ${getToneClass(agent.name, agent.verdict)}`;
+      card.tabIndex = 0;
+      card.innerHTML = `
+        <div class="flex items-center justify-between mb-4">
+          <span class="text-[10px] text-[#6c5446]/60 font-bold uppercase tracking-[0.15em]">${escapeHtml(agent.phase)}</span>
+          <span class="status-badge status-live">实时生成中</span>
+        </div>
+        <h3 class="font-['Cormorant_Garamond'] text-2xl font-bold mb-2 tracking-tight">${escapeHtml(agent.name)}</h3>
+        <p class="text-[13px] leading-7 text-[#6c5446] mb-5">${escapeHtml(agent.role)}</p>
+        <div class="agent-content preview-content text-[15px] leading-relaxed text-[#26170f] whitespace-pre-wrap"></div>
+        <div class="mt-6 pt-5 border-t border-[rgba(56,31,16,0.04)] flex items-center justify-between">
+          <span class="stream-chip text-[10px] font-bold uppercase tracking-[0.18em] text-[#8f2323] flex items-center">
+            实时生成中 <span class="pulse-dot"></span>
+          </span>
+          <span class="text-[9px] font-bold uppercase tracking-[0.2em] text-[#6c5446]/45 flex items-center gap-2">
+            Inspect
+            <iconify-icon icon="lucide:search"></iconify-icon>
+          </span>
+        </div>
+      `;
+      bindCardInteractions(card, agent.name);
+      card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      selectAgent(agent.name);
+    }
+
+    function appendAgentChunk(agentName, chunk) {
+      const card = cardStore.get(agentName);
+      if (!card) return;
+
+      const agent = agentStore.get(agentName);
+      if (agent) {
+        agent.content = (agent.content || "") + chunk;
+        agentStore.set(agentName, agent);
+        const content = card.querySelector(".agent-content");
+        if (content) {
+          content.textContent = getPreviewText(agent.content);
+        }
+        if (selectedAgentName === agentName) {
+          renderInspector(agent);
+        }
+      }
+    }
+
+    function completeAgentCard(agent) {
+      upsertAgent(agent);
+      const card = cardStore.get(agent.name);
+      if (!card) return;
+
+      card.classList.remove("streaming");
+      card.classList.add("is-complete");
+      const chip = card.querySelector(".stream-chip");
+      if (chip) {
+        chip.className = "stream-chip text-[10px] font-bold uppercase tracking-[0.18em] text-[#285943] flex items-center";
+        chip.innerHTML = agent.verdict
+          ? "<iconify-icon icon=\"lucide:scale\" class=\"text-lg mr-1\"></iconify-icon> 裁判意见定稿"
+          : "<iconify-icon icon=\"lucide:check-circle-2\" class=\"text-lg mr-1\"></iconify-icon> 发言记录存档";
+      }
+      const statusBadge = card.querySelector(".status-badge");
+      if (statusBadge) {
+        statusBadge.className = "status-badge status-done";
+        statusBadge.textContent = agent.verdict ? "终审完成" : "已归档";
+      }
+      const content = card.querySelector(".agent-content");
+      if (content) {
+        content.textContent = getPreviewText(agent.content);
+      }
+
+      if (selectedAgentName === agent.name) {
+        renderInspector(agentStore.get(agent.name));
+      }
+    }
+
+    function parseSseEvents(buffer) {
+      const events = [];
+      let remaining = buffer;
+      while (remaining.includes("\n\n")) {
+        const boundary = remaining.indexOf("\n\n");
+        const rawEvent = remaining.slice(0, boundary);
+        remaining = remaining.slice(boundary + 2);
+        const lines = rawEvent.split("\n");
+        let eventName = "message";
+        const dataLines = [];
+
+        for (const line of lines) {
+          if (line.startsWith("event:")) {
+            eventName = line.slice(6).trim();
+          } else if (line.startsWith("data:")) {
+            dataLines.push(line.slice(5).trim());
+          }
+        }
+
+        if (dataLines.length) {
+          events.push({
+            event: eventName,
+            data: JSON.parse(dataLines.join("\n"))
+          });
+        }
+      }
+      return { events, remaining };
+    }
+
+    async function runSimulation() {
+      const caseText = caseInput.value.trim();
+      const model = modelInput.value.trim() || "doubao-seed-2-0-pro-260215";
+
+      if (!caseText) {
+        caseInput.focus();
+        setStatus("请先输入案情摘要。", "error");
+        return;
+      }
+
+      runBtn.disabled = true;
+      sampleBtn.disabled = true;
+      agentStore.clear();
+      selectedAgentName = null;
+      renderInspector(null);
+      renderPlaceholders();
+      setStatus("法庭正在排布席位，5 个角色已进入待命。", "success");
+
+      try {
+        const response = await fetch("/api/trial/stream", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ caseText, model })
+        });
+
+        if (!response.ok || !response.body) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(data.error || "请求失败");
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const parsed = parseSseEvents(buffer);
+          buffer = parsed.remaining;
+
+          for (const item of parsed.events) {
+            if (item.event === "summary") {
+              setStatus(`已接入 ${item.data.totalAgents} 个代理，书记员即将开始整理案情。`, "success");
+            }
+
+            if (item.event === "agent-start") {
+              promoteCard(item.data);
+              setStatus(`${item.data.name} 正在生成发言，右侧可查看当轮完整 Prompt。`, "success");
+            }
+
+            if (item.event === "agent-delta") {
+              appendAgentChunk(item.data.name, item.data.chunk);
+            }
+
+            if (item.event === "agent-complete") {
+              completeAgentCard(item.data);
+            }
+
+            if (item.event === "complete") {
+              setStatus("庭审直播结束。所有轮次已归档，右侧仍可继续查看完整提示词链路。", "success");
+            }
+
+            if (item.event === "error") {
+              throw new Error(item.data.error || "流式请求失败");
+            }
+          }
+        }
+      } catch (error) {
+        renderInspector(null);
+        clearBoard();
+        setStatus(error.message, "error");
+      } finally {
+        runBtn.disabled = false;
+        sampleBtn.disabled = false;
+      }
+    }
+
+    sampleBtn.addEventListener("click", () => {
+      const currentIndex = samples.indexOf(caseInput.value);
+      const nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % samples.length;
+      caseInput.value = samples[nextIndex];
+    });
+
+    runBtn.addEventListener("click", runSimulation);
+    clearBoard();
+    renderInspector(null);
+  </script>
+</body>
+</html>
