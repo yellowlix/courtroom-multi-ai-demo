@@ -1,47 +1,39 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>多 AI 协作模拟法庭 - 温暖雅致看板</title>
+  <title>原被告 AI 法庭</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Noto+Serif+SC:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&family=Source+Serif+4:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    @view-transition {
-      navigation: auto;
-    }
-
     :root {
-      --bg: #f2ecdf;
-      --paper: rgba(255, 250, 240, 0.72);
+      --paper: rgba(255, 250, 240, 0.74);
       --paper-strong: rgba(255, 255, 252, 0.92);
       --ink: #26170f;
       --muted: #6c5446;
       --accent: #8f2323;
       --gold: #a78342;
       --green: #285943;
-      --blue: #486a93;
       --border: rgba(56, 31, 16, 0.12);
       --shadow: 0 12px 40px rgba(61, 33, 17, 0.08);
       --shadow-strong: 0 20px 50px rgba(61, 33, 17, 0.12);
     }
 
     body {
-      font-family: "Noto Serif SC", serif;
+      margin: 0;
       color: var(--ink);
-    }
-
-    .court-bg {
+      font-family: "Source Serif 4", "Noto Serif SC", serif;
       background:
-        radial-gradient(circle at 10% 10%, rgba(167, 131, 66, 0.12), transparent 40%),
-        radial-gradient(circle at 90% 90%, rgba(143, 35, 35, 0.08), transparent 40%),
-        linear-gradient(135deg, #f7f2e6 0%, #e7dcc8 100%);
+        radial-gradient(circle at 12% 10%, rgba(167, 131, 66, 0.18), transparent 36%),
+        radial-gradient(circle at 84% 88%, rgba(143, 35, 35, 0.12), transparent 32%),
+        linear-gradient(140deg, #f8f3e6 0%, #e8ddca 100%);
     }
 
-    .grid-overlay::before {
+    body::before {
       content: "";
       position: fixed;
       inset: 0;
@@ -55,42 +47,30 @@
 
     .parchment-card {
       background: var(--paper);
-      backdrop-filter: blur(12px);
+      backdrop-filter: blur(14px);
       border: 1px solid var(--border);
       box-shadow: var(--shadow);
-      transition: all 240ms cubic-bezier(0.4, 0, 0.2, 1);
+      transition: all 220ms ease;
     }
 
-    .timeline-card {
-      opacity: 0;
-      transform: translateY(16px);
-      animation: rise 480ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    .custom-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(56, 31, 16, 0.24) transparent;
     }
 
-    .timeline-card.is-selected {
-      border-color: rgba(143, 35, 35, 0.34) !important;
-      background: var(--paper-strong) !important;
-      box-shadow: var(--shadow-strong);
-      transform: translateY(-2px);
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
     }
 
-    .timeline-card.streaming {
-      border-color: rgba(143, 35, 35, 0.22);
-      background: rgba(255, 255, 255, 0.84);
-    }
-
-    .timeline-card.placeholder {
-      opacity: 1;
-      transform: none;
-      animation: none;
-      background: rgba(255, 252, 247, 0.34);
-      border-style: dashed;
-      box-shadow: none;
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(56, 31, 16, 0.2);
+      border-radius: 999px;
     }
 
     .phase-slot {
       position: relative;
-      min-height: 240px;
+      min-height: 228px;
       padding: 8px 0 10px 22px;
       border-top: 1px solid rgba(56, 31, 16, 0.05);
     }
@@ -120,7 +100,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      margin-bottom: 16px;
+      margin-bottom: 8px;
       font-size: 10px;
       font-weight: 700;
       letter-spacing: 0.2em;
@@ -140,17 +120,17 @@
 
     .phase-hint {
       font-size: 11px;
-      letter-spacing: 0.05em;
-      color: rgba(108, 84, 70, 0.66);
+      letter-spacing: 0.03em;
+      color: rgba(108, 84, 70, 0.72);
     }
 
     .phase-slot-body {
-      min-height: 170px;
+      min-height: 162px;
+      margin-top: 14px;
     }
 
     .phase-ghost {
-      height: 100%;
-      min-height: 150px;
+      min-height: 144px;
       border-radius: 24px;
       border: 1px dashed rgba(56, 31, 16, 0.08);
       background: rgba(255, 255, 255, 0.14);
@@ -159,28 +139,82 @@
       justify-content: center;
       text-align: center;
       padding: 24px;
-      color: rgba(108, 84, 70, 0.5);
+      color: rgba(108, 84, 70, 0.54);
       font-size: 12px;
       line-height: 1.8;
     }
 
-    .tone-prosecution {
-      background:
-        linear-gradient(180deg, rgba(72, 106, 147, 0.08), rgba(255, 250, 240, 0.72));
+    .timeline-card {
+      opacity: 0;
+      transform: translateY(16px);
+      animation: rise 480ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+
+    .timeline-card.is-selected {
+      border-color: rgba(143, 35, 35, 0.34) !important;
+      background: var(--paper-strong) !important;
+      box-shadow: var(--shadow-strong);
+      transform: translateY(-2px);
+    }
+
+    .timeline-card.streaming {
+      border-color: rgba(143, 35, 35, 0.24);
+      background: rgba(255, 255, 255, 0.86);
+    }
+
+    .timeline-card.placeholder {
+      opacity: 1;
+      transform: none;
+      animation: none;
+      background: rgba(255, 252, 247, 0.34);
+      border-style: dashed;
+      box-shadow: none;
+    }
+
+    .tone-plaintiff {
+      background: linear-gradient(180deg, rgba(143, 35, 35, 0.08), rgba(255, 250, 240, 0.72));
     }
 
     .tone-bench {
-      background:
-        linear-gradient(180deg, rgba(167, 131, 66, 0.08), rgba(255, 250, 240, 0.78));
+      background: linear-gradient(180deg, rgba(167, 131, 66, 0.08), rgba(255, 250, 240, 0.78));
     }
 
-    .tone-defense {
-      background:
-        linear-gradient(180deg, rgba(40, 89, 67, 0.08), rgba(255, 250, 240, 0.76));
+    .tone-defendant {
+      background: linear-gradient(180deg, rgba(40, 89, 67, 0.08), rgba(255, 250, 240, 0.76));
     }
 
     .tone-verdict {
       box-shadow: 0 20px 50px rgba(167, 131, 66, 0.16);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .status-pending {
+      color: rgba(108, 84, 70, 0.9);
+      background: rgba(108, 84, 70, 0.07);
+      border: 1px solid rgba(108, 84, 70, 0.12);
+    }
+
+    .status-live {
+      color: var(--accent);
+      background: rgba(143, 35, 35, 0.08);
+      border: 1px solid rgba(143, 35, 35, 0.14);
+    }
+
+    .status-done {
+      color: var(--green);
+      background: rgba(40, 89, 67, 0.08);
+      border: 1px solid rgba(40, 89, 67, 0.14);
     }
 
     .pulse-dot::after {
@@ -215,98 +249,10 @@
       width: 74%;
     }
 
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      border-radius: 999px;
-      padding: 6px 10px;
-      font-size: 10px;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      font-weight: 700;
-    }
-
-    .status-pending {
-      color: rgba(108, 84, 70, 0.9);
-      background: rgba(108, 84, 70, 0.07);
-      border: 1px solid rgba(108, 84, 70, 0.12);
-    }
-
-    .status-live {
-      color: var(--accent);
-      background: rgba(143, 35, 35, 0.08);
-      border: 1px solid rgba(143, 35, 35, 0.14);
-    }
-
-    .status-done {
-      color: var(--green);
-      background: rgba(40, 89, 67, 0.08);
-      border: 1px solid rgba(40, 89, 67, 0.14);
-    }
-
-    .custom-scroll {
-      scrollbar-width: thin;
-      scrollbar-color: rgba(56, 31, 16, 0.2) transparent;
-    }
-
-    .custom-scroll::-webkit-scrollbar {
-      width: 4px;
-      height: 4px;
-    }
-
-    .custom-scroll::-webkit-scrollbar-thumb {
-      background: rgba(38, 23, 15, 0.12);
-      border-radius: 10px;
-    }
-
-    .custom-scroll::-webkit-scrollbar-track {
-      background: transparent;
-    }
-
-    .custom-scroll::-webkit-scrollbar-button {
-      width: 0;
-      height: 0;
-      display: none;
-    }
-
-    .case-scroll {
-      scrollbar-width: thin;
-      scrollbar-color: rgba(56, 31, 16, 0.34) transparent;
-    }
-
-    .case-scroll::-webkit-scrollbar {
-      width: 8px;
-    }
-
-    .case-scroll::-webkit-scrollbar-track {
-      background: transparent;
-      border-radius: 999px;
-    }
-
-    .case-scroll::-webkit-scrollbar-thumb {
-      background: rgba(56, 31, 16, 0.32);
-      border-radius: 999px;
-      border: 2px solid transparent;
-      background-clip: padding-box;
-    }
-
-    .case-scroll::-webkit-scrollbar-button {
-      width: 0;
-      height: 0;
-      display: none;
-    }
-
-    .code-block {
-      font-family: "Noto Serif SC", serif;
-      font-weight: 400;
-      letter-spacing: 0.01em;
-    }
-
     .preview-content {
       display: -webkit-box;
       -webkit-box-orient: vertical;
-      -webkit-line-clamp: 8;
+      -webkit-line-clamp: 7;
       overflow: hidden;
       min-height: 96px;
       position: relative;
@@ -321,6 +267,140 @@
       height: 36px;
       background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 250, 240, 0.92));
       pointer-events: none;
+    }
+
+    .profile-mini {
+      background: rgba(255, 255, 255, 0.32);
+      border: 1px solid rgba(56, 31, 16, 0.08);
+      border-radius: 24px;
+      padding: 18px;
+    }
+
+    .dossier-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .dossier-stat {
+      background: rgba(38, 23, 15, 0.02);
+      border: 1px solid rgba(38, 23, 15, 0.05);
+      border-radius: 18px;
+      padding: 14px;
+    }
+
+    .evolution-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 7px 10px;
+      border-radius: 999px;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      font-weight: 700;
+      background: rgba(167, 131, 66, 0.1);
+      border: 1px solid rgba(167, 131, 66, 0.18);
+      color: var(--gold);
+    }
+
+    .code-block {
+      font-family: "Source Serif 4", "Noto Serif SC", serif;
+      font-weight: 400;
+      letter-spacing: 0.01em;
+    }
+
+    .settings-overlay {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease;
+    }
+
+    .settings-overlay.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .settings-panel {
+      opacity: 0;
+      transform: translateY(-12px) scale(0.98);
+      pointer-events: none;
+      transition: transform 240ms ease, opacity 240ms ease;
+    }
+
+    .settings-panel.is-open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .phase-progress-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(108, 84, 70, 0.18);
+      background: rgba(255, 255, 255, 0.78);
+      transition: all 220ms ease;
+      box-shadow: 0 0 0 4px rgba(167, 131, 66, 0.05);
+    }
+
+    .phase-progress-step.is-active .phase-progress-dot {
+      background: rgba(143, 35, 35, 0.92);
+      border-color: rgba(143, 35, 35, 0.92);
+      box-shadow: 0 0 0 6px rgba(143, 35, 35, 0.08);
+      transform: scale(1.08);
+    }
+
+    .phase-progress-step.is-complete .phase-progress-dot {
+      background: rgba(167, 131, 66, 0.9);
+      border-color: rgba(167, 131, 66, 0.9);
+    }
+
+    .phase-progress-step.is-active .phase-progress-label {
+      color: #8f2323;
+    }
+
+    .phase-progress-step.is-complete .phase-progress-label {
+      color: #8a6a35;
+    }
+
+    .phase-slot.is-active-phase {
+      background: linear-gradient(90deg, rgba(143, 35, 35, 0.05), rgba(255, 255, 255, 0));
+    }
+
+    .phase-slot.is-active-phase .phase-label::before {
+      background: rgba(143, 35, 35, 0.92);
+      border-color: rgba(143, 35, 35, 0.92);
+      box-shadow: 0 0 0 5px rgba(143, 35, 35, 0.08);
+    }
+
+    .inspector-tab {
+      border-radius: 999px;
+      padding: 10px 14px;
+      border: 1px solid rgba(56, 31, 16, 0.08);
+      background: rgba(255, 255, 255, 0.45);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(108, 84, 70, 0.86);
+      transition: all 180ms ease;
+    }
+
+    .inspector-tab:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.74);
+      border-color: rgba(143, 35, 35, 0.18);
+    }
+
+    .inspector-tab.is-active {
+      color: #8f2323;
+      background: rgba(143, 35, 35, 0.08);
+      border-color: rgba(143, 35, 35, 0.22);
+      box-shadow: 0 10px 24px rgba(143, 35, 35, 0.08);
+    }
+
+    .inspector-tab:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
     }
 
     @keyframes rise {
@@ -341,12 +421,7 @@
       100% { background-position: -20% 0; }
     }
 
-    @media (max-width: 1360px) {
-      #appShell {
-        height: auto;
-        min-height: 100vh;
-      }
-
+    @media (max-width: 1440px) {
       #contentShell {
         flex-direction: column;
       }
@@ -357,11 +432,11 @@
       }
 
       #boardShell {
-        min-height: 880px;
+        min-height: 980px;
       }
     }
 
-    @media (max-width: 960px) {
+    @media (max-width: 1024px) {
       #boardGrid {
         grid-template-columns: 1fr;
       }
@@ -378,131 +453,179 @@
       }
 
       #headerActions button,
-      #headerModelBox {
+      #headerModelBox,
+      #modelInput {
         width: 100%;
       }
 
-      #boardShell {
-        min-height: auto;
+      .dossier-grid {
+        grid-template-columns: 1fr;
       }
     }
   </style>
 </head>
 <body>
-  <div class="min-h-screen court-bg grid-overlay text-[#26170f] relative overflow-hidden">
-    <div id="appShell" class="h-screen flex flex-col relative z-10">
+  <div class="min-h-screen relative overflow-hidden">
+    <div id="appShell" class="min-h-screen flex flex-col relative z-10">
       <header id="headerBar" class="bg-white/30 backdrop-blur-lg border-b border-[rgba(56,31,16,0.08)] px-8 py-5 flex items-center justify-between">
         <div class="flex items-center gap-8">
           <div>
-            <div class="flex items-center gap-2 text-[11px] tracking-[0.25em] uppercase text-[#6c5446]/80 mb-1">
-              <iconify-icon icon="lucide:gavel" class="text-[#8f2323]"></iconify-icon>
-              Educational Multi-Agent Trial
+            <div id="workspaceEyebrow" class="flex items-center gap-2 text-[11px] tracking-[0.25em] uppercase text-[#6c5446]/80 mb-1">
+              <iconify-icon icon="lucide:scale" class="text-[#8f2323]"></iconify-icon>
+              原被告对抗式民事庭审工作台
             </div>
-            <h1 class="font-['Cormorant_Garamond'] font-bold text-3xl leading-none tracking-tight">多 AI 协作模拟法庭</h1>
+            <h1 id="pageTitle" class="font-['Cormorant_Garamond'] font-bold text-3xl leading-none tracking-tight">原被告 AI 法庭</h1>
           </div>
           <div class="hidden md:block h-10 w-px bg-[rgba(56,31,16,0.1)]"></div>
           <div id="headerModelBox" class="flex flex-col">
-            <span class="text-[10px] tracking-widest text-[#6c5446]/70 uppercase font-bold">Current Model</span>
-            <input id="modelInput" type="text" value="doubao-seed-2-0-pro-260215" class="bg-transparent border-none p-0 text-[#26170f] font-['Cormorant_Garamond'] text-lg font-bold focus:ring-0 focus:outline-none w-72">
+            <span id="headerConfigLabel" class="text-[10px] tracking-widest text-[#6c5446]/70 uppercase font-bold">当前配置</span>
+            <div id="headerConfigMeta" class="flex flex-wrap gap-2 mt-2"></div>
           </div>
         </div>
         <div id="headerActions" class="flex items-center gap-4">
-          <button id="sampleBtn" class="px-5 py-2.5 rounded-full border border-[rgba(63,42,29,0.15)] text-xs font-bold tracking-wide text-[#6c5446] hover:bg-white/50 transition-all">
-            更换案情样本
+          <button id="sampleBtn" class="px-5 py-2.5 rounded-full border border-[rgba(63,42,29,0.15)] text-xs font-bold tracking-[0.16em] text-[#6c5446] hover:bg-white/50 transition-all inline-flex items-center gap-2 uppercase">
+            <iconify-icon icon="lucide:files" class="text-sm"></iconify-icon>
+            <span id="sampleBtnText">更换卷宗</span>
+          </button>
+          <button id="settingsBtn" class="px-5 py-2.5 rounded-full border border-[rgba(63,42,29,0.15)] text-xs font-bold tracking-[0.16em] text-[#6c5446] hover:bg-white/50 transition-all inline-flex items-center gap-2 uppercase">
+            <iconify-icon icon="lucide:sliders-horizontal" class="text-sm"></iconify-icon>
+            <span id="settingsBtnText">设置</span>
           </button>
           <button id="runBtn" class="px-8 py-2.5 rounded-full bg-[#8f2323] text-white text-xs font-bold tracking-[0.18em] uppercase hover:bg-[#7b1717] transition-all shadow-lg hover:shadow-xl active:scale-95">
-            开始模拟庭审
+            <span id="runBtnText">开始庭审</span>
           </button>
         </div>
       </header>
 
       <div id="contentShell" class="flex-1 flex overflow-hidden min-h-0">
-        <aside id="controlSidebar" class="w-[340px] border-r border-[rgba(56,31,16,0.06)] bg-[#fdfaf5]/40 flex flex-col">
-          <div class="p-8 flex-1 overflow-auto custom-scroll space-y-10">
-            <section>
-              <h4 class="text-[11px] tracking-[0.2em] uppercase text-[#a78342] mb-5 font-bold flex items-center gap-2">
-                <iconify-icon icon="lucide:file-text" class="text-lg"></iconify-icon>
-                案情摘要
-              </h4>
-              <textarea id="caseInput" class="case-scroll w-full bg-white/40 rounded-[24px] border border-[rgba(56,31,16,0.08)] p-5 text-[15px] leading-relaxed text-[#26170f] focus:ring-2 focus:ring-[#8f2323]/20 focus:border-[#8f2323]/30 outline-none min-h-[260px] transition-all shadow-sm">2026年3月，某科技公司财务主管李明被指控在项目招标期间收受供应商礼品与转账共计8万元，并在审批流程中倾向该供应商。李明辩称这笔钱是私人借款，审批结果也经过团队集体讨论。现有证据包括银行转账记录、聊天截图、两名同事证言以及供应商的口供，但其中一名证人的说法前后不一致。</textarea>
+        <aside id="controlSidebar" class="w-[348px] border-r border-[rgba(56,31,16,0.06)] bg-[#fdfaf5]/40 flex flex-col">
+          <div class="p-8 flex-1 overflow-auto custom-scroll space-y-8">
+            <section class="parchment-card rounded-[28px] p-6">
+              <div class="flex items-center justify-between mb-4">
+                <h4 class="text-[11px] tracking-[0.2em] uppercase text-[#a78342] font-bold flex items-center gap-2">
+                  <iconify-icon icon="lucide:briefcase-business" class="text-lg"></iconify-icon>
+                  <span id="caseCenterHeading">案件中心</span>
+                </h4>
+                <span id="caseCenterTag" class="evolution-chip">MVP 版本</span>
+              </div>
+              <p id="caseCenterSummary" class="text-[12px] leading-6 text-[#6c5446] mb-4">
+                围绕违约、损失与证明力展开短回合攻防，让原告与被告围绕同一争点逐步推进庭审。
+              </p>
+              <textarea id="caseInput" class="w-full custom-scroll bg-white/40 rounded-[24px] border border-[rgba(56,31,16,0.08)] p-5 text-[14px] leading-relaxed text-[#26170f] focus:ring-2 focus:ring-[#8f2323]/20 focus:border-[#8f2323]/30 outline-none min-h-[240px] transition-all shadow-sm"></textarea>
+              <div class="grid grid-cols-2 gap-3 mt-5 text-[11px] text-[#6c5446]">
+                <div class="rounded-[18px] border border-[rgba(56,31,16,0.06)] bg-white/35 p-4">
+                  <div id="claimSizeLabel" class="uppercase tracking-[0.14em] text-[#6c5446]/65 mb-2">争议金额</div>
+                  <div id="claimSizeValue" class="font-['Cormorant_Garamond'] text-2xl font-bold text-[#26170f]">人民币 200 万</div>
+                </div>
+                <div class="rounded-[18px] border border-[rgba(56,31,16,0.06)] bg-white/35 p-4">
+                  <div id="evidencePackLabel" class="uppercase tracking-[0.14em] text-[#6c5446]/65 mb-2">证据包</div>
+                  <div id="evidencePackValue" class="font-['Cormorant_Garamond'] text-2xl font-bold text-[#26170f]">5 份</div>
+                </div>
+              </div>
             </section>
 
-            <section>
-              <h4 class="text-[11px] tracking-[0.2em] uppercase text-[#a78342] mb-5 font-bold flex items-center gap-2">
-                <iconify-icon icon="lucide:info" class="text-lg"></iconify-icon>
-                实时状态
+            <section class="parchment-card rounded-[28px] p-6">
+              <h4 class="text-[11px] tracking-[0.2em] uppercase text-[#a78342] mb-4 font-bold flex items-center gap-2">
+                <iconify-icon icon="lucide:activity" class="text-lg"></iconify-icon>
+                <span id="statusHeading">实时庭审脉搏</span>
               </h4>
               <div id="statusBox" class="text-[13px] leading-relaxed p-5 rounded-[20px] bg-white/30 border border-[rgba(56,31,16,0.06)] text-[#6c5446]">
-                庭审尚未开启。点击右上角“开始模拟庭审”后，法庭席位会先进入待命，再逐轮切换到实时生成状态。
+                法庭待命中。点击“开始庭审”后，原告与被告会围绕同一争点依次攻防，法官最后归纳裁判方向。
               </div>
             </section>
 
-            <section>
-              <h4 class="text-[11px] tracking-[0.2em] uppercase text-[#a78342] mb-4 font-bold">Agent 配置</h4>
-              <div class="flex flex-wrap gap-2">
-                <span class="px-3 py-1.5 rounded-full bg-[#a78342]/10 text-[#a78342] text-[10px] font-bold tracking-wider border border-[#a78342]/20">书记员</span>
-                <span class="px-3 py-1.5 rounded-full bg-[#8f2323]/10 text-[#8f2323] text-[10px] font-bold tracking-wider border border-[#8f2323]/20">控方双轮</span>
-                <span class="px-3 py-1.5 rounded-full bg-[#285943]/10 text-[#285943] text-[10px] font-bold tracking-wider border border-[#285943]/20">辩方回应</span>
-                <span class="px-3 py-1.5 rounded-full bg-[#486a93]/10 text-[#486a93] text-[10px] font-bold tracking-wider border border-[#486a93]/20">法官裁判</span>
+            <section class="parchment-card rounded-[28px] p-6">
+              <div class="flex items-center justify-between mb-4">
+                <h4 class="text-[11px] tracking-[0.2em] uppercase text-[#a78342] font-bold flex items-center gap-2">
+                  <iconify-icon icon="lucide:sparkles" class="text-lg"></iconify-icon>
+                  <span id="evolutionHeading">律师进化快照</span>
+                </h4>
+                <span id="evolutionTag" class="text-[10px] uppercase tracking-[0.14em] text-[#6c5446]/65">收集 + 进化</span>
               </div>
+              <div id="profileRail" class="space-y-3"></div>
             </section>
 
-            <section>
+            <section class="parchment-card rounded-[28px] p-6">
               <h4 class="text-[11px] tracking-[0.2em] uppercase text-[#a78342] mb-4 font-bold flex items-center gap-2">
-                <iconify-icon icon="lucide:sparkles" class="text-lg"></iconify-icon>
-                观看方式
+                <iconify-icon icon="lucide:book-open-text" class="text-lg"></iconify-icon>
+                <span id="focusHeading">当前版本重点</span>
               </h4>
-              <p class="text-[13px] leading-7 text-[#6c5446]">
-                中央三栏对应控方、法庭、辩方。点击任一发言卡片，右侧会显示该轮完整的 System Prompt、User Prompt 和上下文继承链。
-              </p>
+              <ul id="focusList" class="space-y-3 text-[13px] leading-6 text-[#6c5446]"></ul>
             </section>
           </div>
         </aside>
 
         <main id="boardShell" class="flex-1 flex flex-col overflow-hidden relative bg-white/5 min-h-0">
+          <section id="phaseProgress" class="px-6 py-5 border-b border-[rgba(56,31,16,0.05)] bg-[rgba(255,252,247,0.42)] backdrop-blur-md">
+            <div class="flex items-start justify-between gap-6 mb-4">
+              <div>
+                <div id="phaseProgressLabel" class="text-[10px] font-bold uppercase tracking-[0.22em] text-[#a78342]">当前阶段</div>
+                <div id="phaseProgressCurrent" class="mt-2 font-['Cormorant_Garamond'] text-[30px] leading-none font-bold text-[#26170f]">等待开庭</div>
+              </div>
+              <p id="phaseProgressHint" class="max-w-[420px] text-[12px] leading-6 text-[#6c5446] text-right">
+                主舞台会随着流式输出高亮当前对抗阶段，让原告、被告与法官的节奏更清楚。
+              </p>
+            </div>
+            <div class="flex items-center gap-5">
+              <div class="flex-1 h-2 rounded-full bg-[rgba(167,131,66,0.12)] overflow-hidden">
+                <div id="phaseProgressBar" class="h-full rounded-full bg-gradient-to-r from-[#a78342] to-[#8f2323] transition-all duration-300" style="width: 0%"></div>
+              </div>
+              <div id="phaseStepNav" class="flex items-start gap-4 shrink-0"></div>
+            </div>
+          </section>
           <div id="boardGrid" class="grid grid-cols-3 h-full overflow-hidden min-h-0">
             <section class="flex flex-col border-r border-[rgba(56,31,16,0.04)] min-h-0">
               <header class="px-6 py-4 bg-[#8f2323]/5 border-b border-[rgba(56,31,16,0.04)] flex items-center justify-between">
-                <h3 class="font-bold text-[11px] uppercase tracking-[0.15em] text-[#8f2323] flex items-center gap-2.5">
-                  <iconify-icon icon="lucide:swords"></iconify-icon>
-                  控方观点
-                </h3>
-                <span class="text-[10px] font-medium text-[#8f2323]/60">Prosecution</span>
+                <div>
+                  <h3 class="font-bold text-[11px] uppercase tracking-[0.15em] text-[#8f2323] flex items-center gap-2.5">
+                    <iconify-icon icon="lucide:badge-alert"></iconify-icon>
+                    <span id="plaintiffDeskHeading">原告律师席</span>
+                  </h3>
+                  <p id="plaintiffDeskSubtitle" class="text-[11px] text-[#8f2323]/70 mt-2">起诉主张与举证补强</p>
+                </div>
+                <span id="plaintiffDeskTag" class="text-[10px] font-medium text-[#8f2323]/60">主张 + 补强</span>
               </header>
-              <div id="prosecutionCol" class="flex-1 overflow-y-auto p-6 custom-scroll min-h-0"></div>
+              <div id="plaintiffCol" class="flex-1 overflow-y-auto p-6 custom-scroll min-h-0"></div>
             </section>
 
             <section class="flex flex-col bg-white/10 border-r border-[rgba(56,31,16,0.04)] min-h-0">
               <header class="px-6 py-4 bg-[#a78342]/5 border-b border-[rgba(56,31,16,0.04)] flex items-center justify-between">
-                <h3 class="font-bold text-[11px] uppercase tracking-[0.15em] text-[#a78342] flex items-center gap-2.5">
-                  <iconify-icon icon="lucide:balance-scale"></iconify-icon>
-                  法庭席位
-                </h3>
-                <span class="text-[10px] font-medium text-[#a78342]/60">The Bench</span>
+                <div>
+                  <h3 class="font-bold text-[11px] uppercase tracking-[0.15em] text-[#a78342] flex items-center gap-2.5">
+                    <iconify-icon icon="lucide:scale-3d"></iconify-icon>
+                    <span id="benchHeading">法官中裁席</span>
+                  </h3>
+                  <p id="benchSubtitle" class="text-[11px] text-[#a78342]/70 mt-2">争点整理与裁判归纳</p>
+                </div>
+                <span id="benchTag" class="text-[10px] font-medium text-[#a78342]/60">归纳 + 倾向</span>
               </header>
               <div id="benchCol" class="flex-1 overflow-y-auto p-6 custom-scroll min-h-0"></div>
             </section>
 
             <section class="flex flex-col min-h-0">
               <header class="px-6 py-4 bg-[#285943]/5 border-b border-[rgba(56,31,16,0.04)] flex items-center justify-between">
-                <h3 class="font-bold text-[11px] uppercase tracking-[0.15em] text-[#285943] flex items-center gap-2.5">
-                  <iconify-icon icon="lucide:shield-check"></iconify-icon>
-                  辩方陈述
-                </h3>
-                <span class="text-[10px] font-medium text-[#285943]/60">Defense</span>
+                <div>
+                  <h3 class="font-bold text-[11px] uppercase tracking-[0.15em] text-[#285943] flex items-center gap-2.5">
+                    <iconify-icon icon="lucide:shield-ellipsis"></iconify-icon>
+                    <span id="defendantDeskHeading">被告律师席</span>
+                  </h3>
+                  <p id="defendantDeskSubtitle" class="text-[11px] text-[#285943]/70 mt-2">答辩抗辩与交叉质证</p>
+                </div>
+                <span id="defendantDeskTag" class="text-[10px] font-medium text-[#285943]/60">答辩 + 质证</span>
               </header>
-              <div id="defenseCol" class="flex-1 overflow-y-auto p-6 custom-scroll min-h-0"></div>
+              <div id="defendantCol" class="flex-1 overflow-y-auto p-6 custom-scroll min-h-0"></div>
             </section>
           </div>
         </main>
 
-        <aside id="inspector" class="w-[440px] border-l border-[rgba(56,31,16,0.08)] bg-white/60 backdrop-blur-2xl flex flex-col shadow-[-20px_0_50px_rgba(38,23,15,0.03)]">
+        <aside id="inspector" class="w-[458px] border-l border-[rgba(56,31,16,0.08)] bg-white/60 backdrop-blur-2xl flex flex-col shadow-[-20px_0_50px_rgba(38,23,15,0.03)]">
           <header class="p-8 border-b border-[rgba(56,31,16,0.05)]">
             <div class="flex items-center justify-between mb-3">
-              <h2 id="inspectorTitle" class="font-['Cormorant_Garamond'] text-3xl font-bold tracking-tight text-[#26170f]">Prompt Inspector</h2>
-              <iconify-icon icon="lucide:panel-right-open" class="text-2xl text-[#6c5446]/40"></iconify-icon>
+              <h2 id="inspectorTitle" class="font-['Cormorant_Garamond'] text-3xl font-bold tracking-tight text-[#26170f]">律师卷宗</h2>
+              <iconify-icon icon="lucide:files" class="text-2xl text-[#6c5446]/40"></iconify-icon>
             </div>
             <div id="inspectorMeta" class="flex flex-wrap gap-2"></div>
+            <div id="inspectorTabs" class="flex flex-wrap gap-2 mt-5"></div>
           </header>
           <div id="inspectorBody" class="flex-1 overflow-y-auto p-8 custom-scroll"></div>
         </aside>
@@ -510,75 +633,159 @@
     </div>
   </div>
 
+  <div id="settingsOverlay" class="settings-overlay fixed inset-0 bg-[rgba(38,23,15,0.26)] backdrop-blur-sm z-30"></div>
+  <div id="settingsPanel" class="settings-panel fixed z-40 inset-x-0 top-6 px-4 md:px-8">
+    <div class="max-w-[780px] mx-auto parchment-card rounded-[32px] overflow-hidden">
+      <div class="px-7 py-6 border-b border-[rgba(56,31,16,0.06)] flex items-start justify-between gap-6">
+        <div>
+          <div id="settingsTitle" class="font-['Cormorant_Garamond'] text-3xl font-bold tracking-tight text-[#26170f]">法庭设置</div>
+          <p id="settingsDescription" class="mt-2 text-[13px] leading-6 text-[#6c5446]">把界面语言和模型配置集中到一个入口里，卷宗切换保留在主界面。</p>
+        </div>
+        <button id="closeSettingsBtn" class="w-11 h-11 rounded-full border border-[rgba(56,31,16,0.08)] bg-white/50 text-[#6c5446] hover:bg-white transition inline-flex items-center justify-center">
+          <iconify-icon icon="lucide:x" class="text-lg"></iconify-icon>
+        </button>
+      </div>
+      <div class="p-7 grid md:grid-cols-[1.15fr_0.85fr] gap-6">
+        <section class="space-y-6">
+          <div class="parchment-card rounded-[24px] p-5">
+            <div id="languageLabel" class="text-[11px] font-bold uppercase tracking-[0.18em] text-[#a78342] mb-4">界面语言</div>
+            <div class="grid grid-cols-2 gap-3">
+              <button id="langZhBtn" class="lang-option rounded-[18px] border border-[rgba(56,31,16,0.08)] px-4 py-4 text-left bg-white/40 hover:bg-white/60 transition">
+                <div class="font-['Cormorant_Garamond'] text-2xl font-bold text-[#26170f]">中文</div>
+                <div class="text-[12px] text-[#6c5446] mt-1">默认法庭外壳与设置文案</div>
+              </button>
+              <button id="langEnBtn" class="lang-option rounded-[18px] border border-[rgba(56,31,16,0.08)] px-4 py-4 text-left bg-white/40 hover:bg-white/60 transition">
+                <div class="font-['Cormorant_Garamond'] text-2xl font-bold text-[#26170f]">English</div>
+                <div class="text-[12px] text-[#6c5446] mt-1">Bilingual shell for demos and sharing</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="parchment-card rounded-[24px] p-5">
+            <label id="settingsModelLabel" for="settingsModelInput" class="text-[11px] font-bold uppercase tracking-[0.18em] text-[#a78342] block mb-3">推理模型</label>
+            <input id="settingsModelInput" type="text" value="doubao-seed-2-0-pro-260215" class="w-full bg-white/55 rounded-[18px] border border-[rgba(56,31,16,0.08)] px-4 py-3 text-[#26170f] font-['Cormorant_Garamond'] text-xl font-bold focus:ring-2 focus:ring-[#8f2323]/20 focus:border-[#8f2323]/30 outline-none">
+            <p id="settingsModelHint" class="mt-3 text-[12px] leading-6 text-[#6c5446]">修改后将用于下一次庭审请求。</p>
+          </div>
+        </section>
+
+        <section class="space-y-6">
+          <div class="parchment-card rounded-[24px] p-5">
+            <div id="settingsSampleLabel" class="text-[11px] font-bold uppercase tracking-[0.18em] text-[#a78342] mb-3">操作提示</div>
+            <p id="settingsSampleHint" class="text-[12px] leading-6 text-[#6c5446] mb-4">卷宗切换保留在顶部“更换卷宗”按钮和左侧文本区，这样切换时能同时看到当前案件内容。</p>
+          </div>
+
+          <div class="parchment-card rounded-[24px] p-5">
+            <div id="settingsNoteTitle" class="text-[11px] font-bold uppercase tracking-[0.18em] text-[#a78342] mb-3">语言说明</div>
+            <p id="settingsNoteText" class="text-[12px] leading-6 text-[#6c5446]">界面支持中英文切换；当前庭审代理仍以中文输出为主。</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
   <script>
     const caseInput = document.getElementById("caseInput");
-    const modelInput = document.getElementById("modelInput");
+    const modelInput = document.getElementById("settingsModelInput");
     const runBtn = document.getElementById("runBtn");
     const sampleBtn = document.getElementById("sampleBtn");
     const statusBox = document.getElementById("statusBox");
-    const prosecutionCol = document.getElementById("prosecutionCol");
+    const plaintiffCol = document.getElementById("plaintiffCol");
     const benchCol = document.getElementById("benchCol");
-    const defenseCol = document.getElementById("defenseCol");
+    const defendantCol = document.getElementById("defendantCol");
     const inspectorTitle = document.getElementById("inspectorTitle");
     const inspectorMeta = document.getElementById("inspectorMeta");
+    const inspectorTabs = document.getElementById("inspectorTabs");
     const inspectorBody = document.getElementById("inspectorBody");
+    const profileRail = document.getElementById("profileRail");
+    const phaseProgressCurrent = document.getElementById("phaseProgressCurrent");
+    const phaseProgressHint = document.getElementById("phaseProgressHint");
+    const phaseProgressBar = document.getElementById("phaseProgressBar");
+    const phaseStepNav = document.getElementById("phaseStepNav");
 
     const phaseDefinitions = [
-      { order: 1, phase: "阶段一", hint: "书记员整理案情" },
-      { order: 2, phase: "阶段二", hint: "检方首轮陈词" },
-      { order: 3, phase: "阶段三", hint: "辩方回应质证" },
-      { order: 4, phase: "阶段四", hint: "检方再次回应" },
-      { order: 5, phase: "阶段五", hint: "法官综合裁判" }
+      { order: 1, phase: "Opening Claim", hint: "The plaintiff frames requests, facts, and the liability path." },
+      { order: 2, phase: "Defense Answer", hint: "The defendant attacks proof, causation, and loss scope." },
+      { order: 3, phase: "Evidence Reinforcement", hint: "The plaintiff reconnects contract performance, damage, and burden of proof." },
+      { order: 4, phase: "Cross Challenge", hint: "The defendant stresses defects, uncertainty, and liability boundaries." },
+      { order: 5, phase: "Judicial Summary", hint: "The judge compares both sides and consolidates a ruling tendency." }
     ];
 
     const plannedRounds = [
       {
-        name: "书记员 AI",
-        phase: "阶段一",
+        name: "Plaintiff Counsel AI",
+        phase: "Opening Claim",
         order: 1,
-        column: "bench",
-        role: "整理案情与争点，为后续角色准备中立上下文。"
+        column: "plaintiff",
+        role: "Establishes the plaintiff's requests, factual basis, and strongest evidence route."
       },
       {
-        name: "检察官 AI",
-        phase: "阶段二",
+        name: "Defendant Counsel AI",
+        phase: "Defense Answer",
         order: 2,
-        column: "prosecution",
-        role: "发表首轮公诉意见，建立指控链。"
+        column: "defendant",
+        role: "Attacks the plaintiff's facts, causation path, and the weight of supporting proof."
       },
       {
-        name: "辩护律师 AI",
-        phase: "阶段三",
+        name: "Plaintiff Counsel AI (Reinforcement)",
+        phase: "Evidence Reinforcement",
         order: 3,
-        column: "defense",
-        role: "针对检方论点逐点反驳，提出合理怀疑。"
+        column: "plaintiff",
+        role: "Reinforces performance, damage logic, and why the plaintiff meets the proof threshold."
       },
       {
-        name: "检察官 AI（再回应）",
-        phase: "阶段四",
+        name: "Defendant Counsel AI (Cross Challenge)",
+        phase: "Cross Challenge",
         order: 4,
-        column: "prosecution",
-        role: "回应辩方质疑，补强检方论证。"
+        column: "defendant",
+        role: "Compresses the proof value, highlights alternative explanations, and limits liability."
       },
       {
-        name: "法官 AI",
-        phase: "阶段五",
+        name: "Judge AI",
+        phase: "Judicial Summary",
         order: 5,
         column: "bench",
-        role: "比较控辩双方观点，给出裁判意见。"
+        role: "Compares both sides, weighs the evidence, and forms a likely ruling direction."
       }
     ];
 
+    const counselProfileSeeds = {
+      plaintiff: {
+        version: "BASELINE",
+        specialty: "Contract fee claims and delivery-chain proof",
+        fallbackReason: "No completed hearing has been archived yet.",
+        baselineTactics: ["Delivery email ladder", "Payment process inversion", "Structured loss breakdown"]
+      },
+      defendant: {
+        version: "BASELINE",
+        specialty: "Quality defects and scope-limit defenses",
+        fallbackReason: "No completed hearing has been archived yet.",
+        baselineTactics: ["Depth standard dismantling", "Proof value compression", "Loss perimeter cutting"]
+      },
+      judge: {
+        version: "BASELINE",
+        specialty: "Issue framing and evidence weighting",
+        fallbackReason: "No completed hearing has been archived yet.",
+        baselineTactics: ["Issue consolidation", "Burden ordering", "Reasoning compression"]
+      }
+    };
+
+    // MVP risk: growth data is stored in localStorage for quick validation only.
+    // Remove this path after we have a persistent case/growth backend.
+    const GROWTH_STORAGE_KEY = "court_growth_store_v1";
+
     const samples = [
-      "2026年3月，某科技公司财务主管李明被指控在项目招标期间收受供应商礼品与转账共计8万元，并在审批流程中倾向该供应商。李明辩称这笔钱是私人借款，审批结果也经过团队集体讨论。现有证据包括银行转账记录、聊天截图、两名同事证言以及供应商的口供，但其中一名证人的说法前后不一致。",
-      "某高校实验室研究员周岚被控泄露尚未公开的算法数据给外部创业团队，导致校企合作项目受损。周岚表示自己只是分享了公开论文思路，没有提供核心参数。证据包括一段会议录音、邮件往来、服务器下载日志以及创业团队成员证言。争议焦点在于下载日志是否能直接证明其主观故意。",
-      "某电商平台运营负责人陈航被投诉操纵促销排名，优先展示与其私下合作的商家。平台风控系统发现异常流量切换记录，但陈航主张排名波动由测试实验导致。现有材料包括后台操作日志、商家转账凭证、测试计划文档和三名员工证词，其中一份日志存在缺失。"
+      "A design studio sues a property developer for unpaid design fees totaling RMB 2,000,000. The plaintiff says all contracted deliverables were completed and sent across five submission rounds. The defendant argues the work lacked required depth, key drawings failed the contract standard, and project delays followed. Evidence includes the contract, five delivery emails, chat records, an external quality assessment report, and payment workflow screenshots.",
+      "A software outsourcing company seeks final payment and delay losses from an e-commerce platform. The plaintiff says the project passed acceptance. The defendant says the system had high-concurrency defects and never met production-readiness standards. Evidence includes the development contract, release records, acceptance meeting notes, online incident tickets, and email exchanges.",
+      "A supplier sues a manufacturer for early termination of an annual procurement framework and refusal to honor a minimum purchase commitment. The defendant argues market demand collapsed and the supplier's delivery stability was weak. Evidence includes the framework agreement, monthly order records, delivery delay sheets, executive meeting notes, and a damage model."
     ];
 
     const agentStore = new Map();
     const cardStore = new Map();
     const slotStore = new Map();
     let selectedAgentName = null;
+    let currentPhaseOrder = 0;
+    let inspectorTab = "dossier";
+    let growthStore = loadGrowthStore();
 
     function escapeHtml(value) {
       return String(value)
@@ -587,6 +794,294 @@
         .replaceAll(">", "&gt;")
         .replaceAll('"', "&quot;")
         .replaceAll("'", "&#39;");
+    }
+
+    function createDefaultGrowthRecord() {
+      return {
+        totalHearings: 0,
+        latestOutcome: "no-hearing",
+        latestReason: "",
+        latestTactics: [],
+        archive: []
+      };
+    }
+
+    function loadGrowthStore() {
+      try {
+        const raw = localStorage.getItem(GROWTH_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return {
+          plaintiff: { ...createDefaultGrowthRecord(), ...parsed.plaintiff },
+          defendant: { ...createDefaultGrowthRecord(), ...parsed.defendant },
+          judge: { ...createDefaultGrowthRecord(), ...parsed.judge }
+        };
+      } catch {
+        return {
+          plaintiff: createDefaultGrowthRecord(),
+          defendant: createDefaultGrowthRecord(),
+          judge: createDefaultGrowthRecord()
+        };
+      }
+    }
+
+    function saveGrowthStore() {
+      localStorage.setItem(GROWTH_STORAGE_KEY, JSON.stringify(growthStore));
+    }
+
+    function getOutcomeTone(outcome) {
+      if (outcome === "favored") {
+        return {
+          bg: "bg-[#8f2323]/10",
+          border: "border-[#8f2323]/20",
+          tone: "text-[#8f2323]"
+        };
+      }
+      if (outcome === "unfavorable") {
+        return {
+          bg: "bg-[#285943]/10",
+          border: "border-[#285943]/20",
+          tone: "text-[#285943]"
+        };
+      }
+      return {
+        bg: "bg-[#a78342]/10",
+        border: "border-[#a78342]/20",
+        tone: "text-[#a78342]"
+      };
+    }
+
+    function formatOutcome(outcome) {
+      if (outcome === "favored") return "Favorable";
+      if (outcome === "unfavorable") return "Under Pressure";
+      if (outcome === "unclear") return "Unclear";
+      return "No Hearing";
+    }
+
+    function extractSentences(content) {
+      return String(content || "")
+        .split(/[\n銆傦紒锛?!?]/)
+        .map((part) => part.trim())
+        .filter((part) => part.length >= 8);
+    }
+
+    function extractReason(content) {
+      const sentences = extractSentences(content);
+      return sentences[0] || "";
+    }
+
+    function extractTactics(content, fallback) {
+      const tactics = extractSentences(content).slice(0, 3);
+      return tactics.length ? tactics : fallback;
+    }
+
+    function inferWinner(judgeContent) {
+      const normalized = String(judgeContent || "");
+      const defendantPatterns = [
+        /\u9a73\u56de\u539f\u544a/,
+        /\u4e0d\u4e88\u652f\u6301\u539f\u544a/,
+        /\u539f\u544a\u672a\u80fd\u8bc1\u660e/,
+        /\u88ab\u544a\u4e0d\u627f\u62c5/,
+        /\u65e0\u9700\u627f\u62c5/
+      ];
+      const plaintiffPatterns = [
+        /\u652f\u6301\u539f\u544a/,
+        /\u652f\u6301\u5176\u8bc9\u8bf7/,
+        /\u88ab\u544a\u5e94\u5f53/,
+        /\u88ab\u544a\u9700/,
+        /\u652f\u4ed8.*(\u8d39\u7528|\u6b3e\u9879|\u4ef7\u6b3e|\u8bbe\u8ba1\u8d39)/,
+        /\u627f\u62c5.*(\u8fdd\u7ea6\u8d23\u4efb|\u8d54\u507f\u8d23\u4efb)/
+      ];
+
+      if (defendantPatterns.some((pattern) => pattern.test(normalized))) {
+        return "defendant";
+      }
+      if (plaintiffPatterns.some((pattern) => pattern.test(normalized))) {
+        return "plaintiff";
+      }
+      return "unclear";
+    }
+
+    // MVP risk: growth snapshot currently records only the latest hearing summary.
+    // Replace with case-level archival objects once replay and evolution assets land.
+    function recordGrowthSnapshot(transcript) {
+      const plaintiffAgent =
+        transcript.find((item) => item.name === "Plaintiff Counsel AI (Reinforcement)") ||
+        transcript.find((item) => item.name === "Plaintiff Counsel AI");
+      const defendantAgent =
+        transcript.find((item) => item.name === "Defendant Counsel AI (Cross Challenge)") ||
+        transcript.find((item) => item.name === "Defendant Counsel AI");
+      const judgeAgent = transcript.find((item) => item.name === "Judge AI");
+
+      const winner = inferWinner(judgeAgent?.content || "");
+      const judgeReason = extractReason(judgeAgent?.content || "") || counselProfileSeeds.judge.fallbackReason;
+
+      growthStore.plaintiff.totalHearings += 1;
+      growthStore.defendant.totalHearings += 1;
+      growthStore.judge.totalHearings += 1;
+
+      growthStore.plaintiff.latestOutcome =
+        winner === "plaintiff" ? "favored" : winner === "defendant" ? "unfavorable" : "unclear";
+      growthStore.defendant.latestOutcome =
+        winner === "defendant" ? "favored" : winner === "plaintiff" ? "unfavorable" : "unclear";
+      growthStore.judge.latestOutcome = "unclear";
+
+      growthStore.plaintiff.latestReason = judgeReason;
+      growthStore.defendant.latestReason = judgeReason;
+      growthStore.judge.latestReason = judgeReason;
+
+      growthStore.plaintiff.latestTactics = extractTactics(
+        plaintiffAgent?.content || "",
+        counselProfileSeeds.plaintiff.baselineTactics
+      );
+      growthStore.defendant.latestTactics = extractTactics(
+        defendantAgent?.content || "",
+        counselProfileSeeds.defendant.baselineTactics
+      );
+      growthStore.judge.latestTactics = extractTactics(
+        judgeAgent?.content || "",
+        counselProfileSeeds.judge.baselineTactics
+      );
+
+      growthStore.plaintiff.archive = [judgeReason, ...growthStore.plaintiff.archive].filter(Boolean).slice(0, 4);
+      growthStore.defendant.archive = [judgeReason, ...growthStore.defendant.archive].filter(Boolean).slice(0, 4);
+      growthStore.judge.archive = [judgeReason, ...growthStore.judge.archive].filter(Boolean).slice(0, 4);
+
+      saveGrowthStore();
+    }
+
+    function getProfileSnapshot(side) {
+      const seed = counselProfileSeeds[side];
+      const dynamic = growthStore[side];
+
+      return {
+        version: seed.version,
+        specialty: seed.specialty,
+        totalHearings: dynamic.totalHearings,
+        latestOutcome: dynamic.latestOutcome,
+        latestReason: dynamic.latestReason || seed.fallbackReason,
+        tactics: dynamic.latestTactics.length ? dynamic.latestTactics : seed.baselineTactics,
+        archive: dynamic.archive.length ? dynamic.archive : [seed.fallbackReason]
+      };
+    }
+
+    function getPhaseDefinition(order) {
+      return phaseDefinitions.find((phase) => phase.order === order) || null;
+    }
+
+    function getCurrentPhaseMeta() {
+      if (!currentPhaseOrder) {
+        return {
+          title: "Awaiting Hearing",
+          hint: "The board will highlight the currently active confrontation step as the hearing streams forward."
+        };
+      }
+
+      const phase = getPhaseDefinition(currentPhaseOrder);
+      if (!phase) {
+        return {
+          title: "Hearing Complete",
+          hint: "All adversarial rounds have finished. Use the right dossier tabs to inspect output, growth, and prompt lineage."
+        };
+      }
+
+      return {
+        title: phase.phase,
+        hint: phase.hint
+      };
+    }
+
+    function renderPhaseProgress() {
+      const phaseMeta = getCurrentPhaseMeta();
+      phaseProgressCurrent.textContent = phaseMeta.title;
+      phaseProgressHint.textContent = phaseMeta.hint;
+      phaseProgressBar.style.width = `${(Math.max(currentPhaseOrder, 0) / phaseDefinitions.length) * 100}%`;
+
+      phaseStepNav.innerHTML = phaseDefinitions.map((phase) => {
+        const stateClass = currentPhaseOrder === phase.order
+          ? "is-active"
+          : currentPhaseOrder > phase.order
+            ? "is-complete"
+            : "";
+
+        return `
+          <div class="phase-progress-step ${stateClass} flex flex-col items-center gap-2" data-phase-order="${phase.order}">
+            <div class="phase-progress-dot"></div>
+            <div class="phase-progress-label text-[9px] font-bold uppercase tracking-[0.16em] text-[#6c5446]/46 text-center max-w-[74px]">
+              ${escapeHtml(phase.phase)}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function setCurrentPhase(order) {
+      currentPhaseOrder = order;
+      document.body.dataset.currentPhaseOrder = String(order);
+      renderPhaseProgress();
+      updateActivePhaseSlots();
+    }
+
+    function updateActivePhaseSlots() {
+      document.querySelectorAll(".phase-slot").forEach((slot) => {
+        slot.classList.toggle("is-active-phase", Number(slot.dataset.phaseOrder) === currentPhaseOrder && currentPhaseOrder > 0);
+      });
+    }
+
+    function renderInspectorTabs(disabled = false) {
+      inspectorTabs.innerHTML = [
+        ["dossier", "Dossier"],
+        ["growth", "Growth"],
+        ["prompt-chain", "Prompt Chain"]
+      ].map(([value, label]) => `
+        <button
+          type="button"
+          class="inspector-tab ${inspectorTab === value ? "is-active" : ""}"
+          data-inspector-tab="${value}"
+          ${disabled ? "disabled" : ""}
+        >${label}</button>
+      `).join("");
+    }
+
+    function bindInspectorTabs() {
+      inspectorTabs.querySelectorAll("[data-inspector-tab]").forEach((button) => {
+        button.addEventListener("click", () => {
+          if (button.disabled) return;
+          inspectorTab = button.dataset.inspectorTab;
+          renderInspector(selectedAgentName ? agentStore.get(selectedAgentName) : null);
+        });
+      });
+    }
+
+    function renderProfileRail() {
+      profileRail.innerHTML = [
+        {
+          side: "plaintiff",
+          tone: "text-[#8f2323]",
+          profile: getProfileSnapshot("plaintiff")
+        },
+        {
+          side: "defendant",
+          tone: "text-[#285943]",
+          profile: getProfileSnapshot("defendant")
+        }
+      ].map(({ side, tone, profile }) => {
+        const outcomeTone = getOutcomeTone(profile.latestOutcome);
+        return `
+        <article class="profile-mini" data-profile-side="${side}" data-profile-outcome="${profile.latestOutcome}">
+          <div class="flex items-start justify-between gap-3 mb-3">
+            <div>
+              <div class="text-[10px] uppercase tracking-[0.16em] ${tone} font-bold mb-1" data-profile-label="side">${side}</div>
+              <div class="font-['Cormorant_Garamond'] text-2xl font-bold text-[#26170f]">${escapeHtml(profile.version)}</div>
+            </div>
+            <span class="px-3 py-1 rounded-full ${outcomeTone.bg} ${outcomeTone.border} ${outcomeTone.tone} text-[10px] font-bold uppercase tracking-[0.14em]" data-profile-value="outcome">${escapeHtml(formatOutcome(profile.latestOutcome))}</span>
+          </div>
+          <div class="text-[10px] uppercase tracking-[0.14em] text-[#6c5446]/58 mb-2" data-profile-label="hearingCount">Total Hearings</div>
+          <div class="text-[13px] font-medium text-[#26170f] mb-3" data-profile-value="hearingCount">${profile.totalHearings}</div>
+          <p class="text-[12px] leading-6 text-[#6c5446] mb-3" data-profile-value="specialty">${escapeHtml(profile.specialty)}</p>
+          <p class="text-[11px] leading-5 text-[#6c5446]/80" data-profile-value="reason">${escapeHtml(profile.latestReason)}</p>
+        </article>
+      `;
+      }).join("");
     }
 
     function setStatus(message, tone = "neutral") {
@@ -615,8 +1110,8 @@
     }
 
     function getColumnElement(column) {
-      if (column === "prosecution") return prosecutionCol;
-      if (column === "defense") return defenseCol;
+      if (column === "plaintiff") return plaintiffCol;
+      if (column === "defendant") return defendantCol;
       return benchCol;
     }
 
@@ -630,8 +1125,8 @@
 
     function getToneClass(agentName, verdict) {
       if (verdict) return "tone-bench tone-verdict";
-      if (agentName.includes("检察官")) return "tone-prosecution";
-      if (agentName.includes("辩护")) return "tone-defense";
+      if (agentName.includes("Plaintiff")) return "tone-plaintiff";
+      if (agentName.includes("Defendant")) return "tone-defendant";
       return "tone-bench";
     }
 
@@ -642,6 +1137,12 @@
       }
       const preview = normalized.slice(0, 220);
       return normalized.length > 220 ? `${preview.trimEnd()}...` : preview;
+    }
+
+    function getProfileByAgentName(agentName) {
+      if (agentName.includes("Plaintiff")) return getProfileSnapshot("plaintiff");
+      if (agentName.includes("Defendant")) return getProfileSnapshot("defendant");
+      return getProfileSnapshot("judge");
     }
 
     function upsertAgent(agent) {
@@ -656,66 +1157,131 @@
 
     function renderInspector(agent) {
       if (!agent) {
-        inspectorTitle.textContent = "Prompt Inspector";
+        renderInspectorTabs(true);
+        inspectorTitle.textContent = "Counsel Dossier";
         inspectorMeta.innerHTML = `
           <span class="px-3 py-1 rounded-full border border-[rgba(108,84,70,0.16)] bg-[rgba(108,84,70,0.05)] text-[#6c5446] text-[10px] font-bold uppercase tracking-widest">
-            等待选择轮次
+            Select a hearing card
           </span>
         `;
         inspectorBody.innerHTML = `
           <div class="h-full flex flex-col items-center justify-center text-center opacity-45 italic space-y-4">
             <iconify-icon icon="lucide:scroll-text" class="text-4xl"></iconify-icon>
             <p class="text-sm leading-relaxed">
-              点击任一发言卡片，右侧会显示该代理的角色设定、上下文继承链、System Prompt、User Prompt 与当前输出。
+              Click any card to inspect its full prompts, inherited context, and counsel growth dossier.
             </p>
           </div>
         `;
+        bindInspectorTabs();
         return;
       }
 
+      renderInspectorTabs(false);
       const prompts = agent.prompts || {};
       const sources = prompts.contextSources || [];
+      const profile = getProfileByAgentName(agent.name);
+
       inspectorTitle.textContent = agent.name;
       inspectorMeta.innerHTML = `
         <span class="px-3 py-1 rounded-full border border-[#8f2323]/20 bg-[#8f2323]/5 text-[#8f2323] text-[10px] font-bold uppercase tracking-widest">${escapeHtml(agent.phase || "")}</span>
         <span class="px-3 py-1 rounded-full border border-[#6c5446]/20 bg-[#6c5446]/5 text-[#6c5446] text-[10px] font-medium">${escapeHtml(agent.model || "")}</span>
-        <span class="px-3 py-1 rounded-full border border-[#a78342]/20 bg-[#a78342]/5 text-[#a78342] text-[10px] font-medium">继承 ${Number(prompts.contextCount || 0)} 轮上下文</span>
+        <span class="px-3 py-1 rounded-full border border-[#a78342]/20 bg-[#a78342]/5 text-[#a78342] text-[10px] font-medium">Inherited ${Number(prompts.contextCount || 0)} rounds</span>
       `;
+
+      const tabPanels = {
+        dossier: `
+          <section class="space-y-6" data-inspector-panel="dossier">
+            <section class="parchment-card rounded-[28px] p-6">
+              <div class="grid grid-cols-2 gap-3 mb-5">
+                <div class="dossier-stat">
+                  <div class="text-[10px] uppercase tracking-[0.14em] text-[#6c5446]/60 mb-2" data-inspector-label="phase">Current Phase</div>
+                  <div class="font-['Cormorant_Garamond'] text-2xl font-bold text-[#26170f]" data-inspector-value="phase">${escapeHtml(agent.phase || "")}</div>
+                </div>
+                <div class="dossier-stat">
+                  <div class="text-[10px] uppercase tracking-[0.14em] text-[#6c5446]/60 mb-2" data-inspector-label="inheritance">Inherited Context</div>
+                  <div class="text-[13px] leading-6 text-[#26170f] font-medium" data-inspector-value="inheritance">${Number(prompts.contextCount || 0)} rounds</div>
+                </div>
+              </div>
+              <div>
+                <div class="text-[10px] uppercase tracking-[0.14em] text-[#6c5446]/60 mb-2" data-inspector-label="roleMission">Role Mission</div>
+                <p class="text-[14px] leading-7 text-[#26170f] font-medium" data-inspector-value="mission">${escapeHtml(agent.role || "")}</p>
+              </div>
+            </section>
+
+            <section>
+              <h3 class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a78342] mb-3" data-inspector-label="liveOutput">Live Output</h3>
+              <pre class="code-block text-[12px] p-5 rounded-[20px] bg-[#26170f]/[0.03] text-[#26170f] whitespace-pre-wrap leading-relaxed border border-[rgba(38,23,15,0.03)]">${escapeHtml(agent.content || "No content yet.")}</pre>
+            </section>
+          </section>
+        `,
+        growth: `
+          <section class="space-y-6" data-inspector-panel="growth">
+            <section class="parchment-card rounded-[28px] p-6">
+              <div class="flex items-center justify-between mb-5">
+                <h3 class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a78342]" data-inspector-label="growthDossier">Growth Dossier</h3>
+                <span class="evolution-chip">${escapeHtml(profile.version)}</span>
+              </div>
+              <div class="dossier-grid mb-5">
+                <div class="dossier-stat">
+                  <div class="text-[10px] uppercase tracking-[0.14em] text-[#6c5446]/60 mb-2" data-inspector-label="latestResult">Latest Result</div>
+                  <div class="font-['Cormorant_Garamond'] text-2xl font-bold text-[#26170f]" data-inspector-value="outcome" data-outcome="${escapeHtml(profile.latestOutcome)}">${escapeHtml(formatOutcome(profile.latestOutcome))}</div>
+                </div>
+                <div class="dossier-stat">
+                  <div class="text-[10px] uppercase tracking-[0.14em] text-[#6c5446]/60 mb-2" data-inspector-label="totalHearings">Total Hearings</div>
+                  <div class="text-[13px] leading-6 text-[#26170f] font-medium" data-inspector-value="hearingCount">${profile.totalHearings}</div>
+                </div>
+              </div>
+              <div class="mb-5">
+                <div class="text-[10px] uppercase tracking-[0.14em] text-[#6c5446]/60 mb-2" data-inspector-label="specialty">Specialty</div>
+                <p class="text-[13px] leading-7 text-[#6c5446]" data-inspector-value="specialty">${escapeHtml(profile.specialty)}</p>
+              </div>
+              <div class="mb-5">
+                <div class="text-[10px] uppercase tracking-[0.14em] text-[#6c5446]/60 mb-2" data-inspector-label="latestReason">Latest Reason</div>
+                <p class="text-[13px] leading-7 text-[#6c5446]" data-inspector-value="reason">${escapeHtml(profile.latestReason)}</p>
+              </div>
+              <div class="mb-5">
+                <div class="text-[10px] uppercase tracking-[0.14em] text-[#6c5446]/60 mb-2" data-inspector-label="absorbedTactics">Key Strategy Record</div>
+                <div class="flex flex-wrap gap-2">
+                  ${profile.tactics.map((item, index) => `<span class="px-3 py-1.5 rounded-full bg-[#a78342]/10 text-[#a78342] text-[10px] font-bold tracking-[0.14em] border border-[#a78342]/18" data-inspector-tactic-index="${index}">${escapeHtml(item)}</span>`).join("")}
+                </div>
+              </div>
+              <div>
+                <div class="text-[10px] uppercase tracking-[0.14em] text-[#6c5446]/60 mb-2" data-inspector-label="collectedRecord">Collected Record</div>
+                <ul class="space-y-2 text-[12px] leading-6 text-[#6c5446]">
+                  ${profile.archive.map((item) => `<li>- ${escapeHtml(item)}</li>`).join("")}
+                </ul>
+              </div>
+            </section>
+          </section>
+        `,
+        "prompt-chain": `
+          <section class="space-y-6" data-inspector-panel="prompt-chain">
+            <section>
+              <h3 class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a78342] mb-4" data-inspector-label="contextLineage">Context Lineage</h3>
+              <div class="flex flex-wrap gap-2">
+                ${sources.length
+                  ? sources.map((source) => `<span class="px-2 py-1 rounded-md bg-[#26170f]/5 text-[10px] text-[#26170f] border border-[rgba(38,23,15,0.05)]">${escapeHtml(source)}</span>`).join("")
+                  : '<span class="text-[11px] text-[#6c5446] italic" data-inspector-label="lineageEmpty">This round starts directly from the case materials.</span>'}
+              </div>
+            </section>
+            <section class="space-y-6">
+              <div>
+                <h3 class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a78342] mb-3" data-inspector-label="systemPrompt">System Prompt</h3>
+                <pre class="code-block text-[12px] p-5 rounded-[20px] bg-[#26170f]/[0.03] text-[#26170f] whitespace-pre-wrap leading-relaxed border border-[rgba(38,23,15,0.03)]">${escapeHtml(prompts.systemPrompt || "")}</pre>
+              </div>
+              <div>
+                <h3 class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a78342] mb-3" data-inspector-label="userPrompt">User Prompt</h3>
+                <pre class="code-block text-[12px] p-5 rounded-[20px] bg-[#26170f]/[0.03] text-[#26170f] whitespace-pre-wrap leading-relaxed border border-[rgba(38,23,15,0.03)]">${escapeHtml(prompts.userPrompt || "")}</pre>
+              </div>
+            </section>
+          </section>
+        `
+      };
 
       inspectorBody.innerHTML = `
-        <div class="space-y-10">
-          <section>
-            <h3 class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a78342] mb-4">角色使命 / Role Mission</h3>
-            <p class="text-[14px] leading-relaxed text-[#26170f] font-medium">${escapeHtml(agent.role || "")}</p>
-          </section>
-
-          <section>
-            <h3 class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a78342] mb-4">上下文追溯 / Lineage</h3>
-            <div class="flex flex-wrap gap-2">
-              ${sources.length
-                ? sources.map((source) => `<span class="px-2 py-1 rounded-md bg-[#26170f]/5 text-[10px] text-[#26170f] border border-[rgba(38,23,15,0.05)]">${escapeHtml(source)}</span>`).join("")
-                : '<span class="text-[11px] text-[#6c5446] italic">仅原始案件资料</span>'}
-            </div>
-          </section>
-
-          <section class="space-y-6">
-            <div>
-              <h3 class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a78342] mb-3">System Prompt</h3>
-              <pre class="code-block text-[12px] p-5 rounded-[20px] bg-[#26170f]/[0.03] text-[#26170f] whitespace-pre-wrap leading-relaxed border border-[rgba(38,23,15,0.03)]">${escapeHtml(prompts.systemPrompt || "")}</pre>
-            </div>
-
-            <div>
-              <h3 class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a78342] mb-3">User Prompt</h3>
-              <pre class="code-block text-[12px] p-5 rounded-[20px] bg-[#26170f]/[0.03] text-[#26170f] whitespace-pre-wrap leading-relaxed border border-[rgba(38,23,15,0.03)]">${escapeHtml(prompts.userPrompt || "")}</pre>
-            </div>
-          </section>
-
-          <section>
-            <h3 class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a78342] mb-3">当前输出 / Live Output</h3>
-            <pre class="code-block text-[12px] p-5 rounded-[20px] bg-[#26170f]/[0.03] text-[#26170f] whitespace-pre-wrap leading-relaxed border border-[rgba(38,23,15,0.03)]">${escapeHtml(agent.content || "该轮尚未开始生成正文。")}</pre>
-          </section>
-        </div>
+        ${tabPanels[inspectorTab] || tabPanels.dossier}
       `;
+      bindInspectorTabs();
     }
 
     function selectAgent(agentName) {
@@ -728,16 +1294,17 @@
 
     function renderPhaseLanes() {
       slotStore.clear();
-      for (const columnName of ["prosecution", "bench", "defense"]) {
+      for (const columnName of ["plaintiff", "bench", "defendant"]) {
         const column = getColumnElement(columnName);
         column.innerHTML = "";
         for (const phaseDef of phaseDefinitions) {
           const slot = document.createElement("section");
           slot.className = "phase-slot";
+          slot.dataset.phaseOrder = String(phaseDef.order);
           slot.innerHTML = `
             <div class="phase-label">${escapeHtml(phaseDef.phase)}</div>
             <div class="phase-hint">${escapeHtml(phaseDef.hint)}</div>
-            <div class="phase-slot-body mt-4"></div>
+            <div class="phase-slot-body"></div>
           `;
           column.appendChild(slot);
           slotStore.set(`${columnName}-${phaseDef.order}`, slot.querySelector(".phase-slot-body"));
@@ -747,16 +1314,15 @@
 
     function renderEmptyGhosts() {
       for (const phaseDef of phaseDefinitions) {
-        for (const columnName of ["prosecution", "bench", "defense"]) {
+        for (const columnName of ["plaintiff", "bench", "defendant"]) {
           const body = getSlotBody(columnName, phaseDef.order);
           if (!body) continue;
           const planned = plannedRounds.find((round) => round.column === columnName && round.order === phaseDef.order);
           if (planned) continue;
           body.innerHTML = `
             <div class="phase-ghost">
-              该时段由其他席位主导发言，
-              <br>
-              本栏保持留白以呈现庭审时序。
+              This lane is intentionally quiet in this phase.<br>
+              Empty space keeps the adversarial timing legible.
             </div>
           `;
         }
@@ -767,6 +1333,7 @@
       cardStore.clear();
       renderPhaseLanes();
       renderEmptyGhosts();
+      updateActivePhaseSlots();
     }
 
     function renderPlaceholders() {
@@ -780,7 +1347,7 @@
         card.innerHTML = `
           <div class="flex items-center justify-between mb-4">
             <span class="text-[10px] text-[#6c5446]/60 font-bold uppercase tracking-[0.15em]">${escapeHtml(round.phase)}</span>
-            <span class="status-badge status-pending">待命中</span>
+            <span class="status-badge status-pending">Awaiting</span>
           </div>
           <h3 class="font-['Cormorant_Garamond'] text-2xl font-bold mb-2 tracking-tight">${escapeHtml(round.name)}</h3>
           <p class="text-[13px] leading-7 text-[#6c5446] mb-5">${escapeHtml(round.role)}</p>
@@ -790,7 +1357,7 @@
             <div class="stream-line"></div>
           </div>
           <div class="mt-6 pt-5 border-t border-[rgba(56,31,16,0.04)] flex items-center justify-between">
-            <span class="text-[10px] uppercase tracking-[0.18em] text-[#6c5446]/65">Awaiting Court Call</span>
+            <span class="text-[10px] uppercase tracking-[0.18em] text-[#6c5446]/65">Ready for Court Call</span>
             <iconify-icon icon="lucide:hourglass" class="text-[#6c5446]/40"></iconify-icon>
           </div>
         `;
@@ -830,14 +1397,14 @@
       card.innerHTML = `
         <div class="flex items-center justify-between mb-4">
           <span class="text-[10px] text-[#6c5446]/60 font-bold uppercase tracking-[0.15em]">${escapeHtml(agent.phase)}</span>
-          <span class="status-badge status-live">实时生成中</span>
+          <span class="status-badge status-live">Streaming</span>
         </div>
         <h3 class="font-['Cormorant_Garamond'] text-2xl font-bold mb-2 tracking-tight">${escapeHtml(agent.name)}</h3>
         <p class="text-[13px] leading-7 text-[#6c5446] mb-5">${escapeHtml(agent.role)}</p>
         <div class="agent-content preview-content text-[15px] leading-relaxed text-[#26170f] whitespace-pre-wrap"></div>
         <div class="mt-6 pt-5 border-t border-[rgba(56,31,16,0.04)] flex items-center justify-between">
           <span class="stream-chip text-[10px] font-bold uppercase tracking-[0.18em] text-[#8f2323] flex items-center">
-            实时生成中 <span class="pulse-dot"></span>
+            Live Debate<span class="pulse-dot"></span>
           </span>
           <span class="text-[9px] font-bold uppercase tracking-[0.2em] text-[#6c5446]/45 flex items-center gap-2">
             Inspect
@@ -855,16 +1422,18 @@
       if (!card) return;
 
       const agent = agentStore.get(agentName);
-      if (agent) {
-        agent.content = (agent.content || "") + chunk;
-        agentStore.set(agentName, agent);
-        const content = card.querySelector(".agent-content");
-        if (content) {
-          content.textContent = getPreviewText(agent.content);
-        }
-        if (selectedAgentName === agentName) {
-          renderInspector(agent);
-        }
+      if (!agent) return;
+
+      agent.content = (agent.content || "") + chunk;
+      agentStore.set(agentName, agent);
+
+      const content = card.querySelector(".agent-content");
+      if (content) {
+        content.textContent = getPreviewText(agent.content);
+      }
+
+      if (selectedAgentName === agentName) {
+        renderInspector(agent);
       }
     }
 
@@ -875,18 +1444,21 @@
 
       card.classList.remove("streaming");
       card.classList.add("is-complete");
+
       const chip = card.querySelector(".stream-chip");
       if (chip) {
         chip.className = "stream-chip text-[10px] font-bold uppercase tracking-[0.18em] text-[#285943] flex items-center";
         chip.innerHTML = agent.verdict
-          ? "<iconify-icon icon=\"lucide:scale\" class=\"text-lg mr-1\"></iconify-icon> 裁判意见定稿"
-          : "<iconify-icon icon=\"lucide:check-circle-2\" class=\"text-lg mr-1\"></iconify-icon> 发言记录存档";
+          ? "<iconify-icon icon=\"lucide:scale\" class=\"text-lg mr-1\"></iconify-icon> Bench filed"
+          : "<iconify-icon icon=\"lucide:check-circle-2\" class=\"text-lg mr-1\"></iconify-icon> Round filed";
       }
+
       const statusBadge = card.querySelector(".status-badge");
       if (statusBadge) {
         statusBadge.className = "status-badge status-done";
-        statusBadge.textContent = agent.verdict ? "终审完成" : "已归档";
+        statusBadge.textContent = agent.verdict ? "Verdict" : "Filed";
       }
+
       const content = card.querySelector(".agent-content");
       if (content) {
         content.textContent = getPreviewText(agent.content);
@@ -900,6 +1472,7 @@
     function parseSseEvents(buffer) {
       const events = [];
       let remaining = buffer;
+
       while (remaining.includes("\n\n")) {
         const boundary = remaining.indexOf("\n\n");
         const rawEvent = remaining.slice(0, boundary);
@@ -923,6 +1496,7 @@
           });
         }
       }
+
       return { events, remaining };
     }
 
@@ -932,7 +1506,7 @@
 
       if (!caseText) {
         caseInput.focus();
-        setStatus("请先输入案情摘要。", "error");
+        setStatus("Please add case materials before starting the hearing.", "error");
         return;
       }
 
@@ -940,9 +1514,11 @@
       sampleBtn.disabled = true;
       agentStore.clear();
       selectedAgentName = null;
+      inspectorTab = "dossier";
+      setCurrentPhase(0);
       renderInspector(null);
       renderPlaceholders();
-      setStatus("法庭正在排布席位，5 个角色已进入待命。", "success");
+      setStatus("The courtroom is arranging issue lanes. Plaintiff and defendant desks are now on standby.", "success");
 
       try {
         const response = await fetch("/api/trial/stream", {
@@ -954,8 +1530,15 @@
         });
 
         if (!response.ok || !response.body) {
-          const data = await response.json().catch(() => ({}));
-          throw new Error(data.error || "请求失败");
+          const raw = await response.text().catch(() => "");
+          let message = "Request failed.";
+          try {
+            const data = raw ? JSON.parse(raw) : {};
+            message = data.error || message;
+          } catch {
+            message = raw || message;
+          }
+          throw new Error(message);
         }
 
         const reader = response.body.getReader();
@@ -972,12 +1555,16 @@
 
           for (const item of parsed.events) {
             if (item.event === "summary") {
-              setStatus(`已接入 ${item.data.totalAgents} 个代理，书记员即将开始整理案情。`, "success");
+              setStatus(`Connected ${item.data.totalAgents} courtroom roles. The adversarial sequence is now live.`, "success");
             }
 
             if (item.event === "agent-start") {
               promoteCard(item.data);
-              setStatus(`${item.data.name} 正在生成发言，右侧可查看当轮完整 Prompt。`, "success");
+              const roundMeta = getRoundMeta(item.data.name);
+              if (roundMeta) {
+                setCurrentPhase(roundMeta.order);
+              }
+              setStatus(`${item.data.name} is drafting this round. The right dossier now shows the live prompt chain.`, "success");
             }
 
             if (item.event === "agent-delta") {
@@ -989,17 +1576,23 @@
             }
 
             if (item.event === "complete") {
-              setStatus("庭审直播结束。所有轮次已归档，右侧仍可继续查看完整提示词链路。", "success");
+              if (Array.isArray(item.data.agents)) {
+                recordGrowthSnapshot(item.data.agents);
+                renderProfileRail();
+                if (selectedAgentName) {
+                  renderInspector(agentStore.get(selectedAgentName));
+                }
+              }
+              setCurrentPhase(phaseDefinitions.length);
+              setStatus("The hearing is complete. All attacks, defenses, and the judicial summary are now archived on the board.", "success");
             }
 
             if (item.event === "error") {
-              throw new Error(item.data.error || "流式请求失败");
+              throw new Error(item.data.error || "Streaming request failed.");
             }
           }
         }
       } catch (error) {
-        renderInspector(null);
-        clearBoard();
         setStatus(error.message, "error");
       } finally {
         runBtn.disabled = false;
@@ -1014,8 +1607,12 @@
     });
 
     runBtn.addEventListener("click", runSimulation);
+
+    renderProfileRail();
+    setCurrentPhase(0);
     clearBoard();
     renderInspector(null);
   </script>
+  <script src="app-settings.js"></script>
 </body>
 </html>
