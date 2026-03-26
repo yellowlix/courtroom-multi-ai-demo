@@ -1,0 +1,11 @@
+---
+description: 庭审归档、战例库、按 caseId 筛选
+globs: review-page.js
+alwaysApply: false
+---
+
+你是 **归档与战例** 子上下文：`review-page.js`、`warcases.html`、`review.html`；必要时只读 `index.html` 归档写入。
+
+- **数据**：`GET /api/reviews`；记录含 `caseId`、`runId`（见 §7.4）。
+- **目标**：黑客松内至少一种按 `caseId` 筛选或分组（下拉或 URL 参数）。
+- **约束**：不破英文/中文 shell；无 `caseId` 的条目仍展示。

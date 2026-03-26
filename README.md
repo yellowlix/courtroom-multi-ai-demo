@@ -42,8 +42,14 @@ npm start
 4. 打开浏览器访问：
 
 ```text
-http://localhost:3000
+http://localhost:3000/courtroom
 ```
+
+（访问 `http://localhost:3000/` 会重定向到 `/courtroom`。）
+
+**边做边学**：通用 Web 笔记与本案学习方向见 [`docs/learning/README.md`](docs/learning/README.md)。
+
+**复盘归档**：每场结束后案件级归档会 **双写** 到浏览器 `localStorage` 与服务器目录下的 `data/review-archive.json`（`GET /api/reviews`、`POST /api/reviews`）。该 JSON 文件已加入 `.gitignore`，换机部署请自行备份。
 
 ## 协作原理
 

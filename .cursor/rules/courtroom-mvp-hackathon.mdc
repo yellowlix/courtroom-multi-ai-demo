@@ -1,0 +1,12 @@
+---
+description: 黑客松 MVP 约束与文档指针（原被告 AI 法庭）
+alwaysApply: true
+---
+
+# 黑客松上下文（约 20h）
+
+- **产品决断**：`docs/plaintiff-defendant-evolution-mvp.md` **§7.4**（含：六阶段 MVP 对齐、`caseId`+`runId`、无鉴权、时间盒裁量）。
+- **阶段与输出**：正文 **§2.1～2.2**（六阶段；每轮四块：主张/证据/攻击点/回应点；法官追问与阶段判断）。
+- **本轮优先级**：P3 庭审结构（后端状态机 + 前端四块 UI）优先；P1 战例筛选、P0 案件列表筛选次之；P2 成长独立页可砍。
+- **协作分工与可复制 Prompt**：`docs/hackathon-subagents.md`。
+- **风格**：延续现有 `court-shared.css` / `app-rail` / parchment，避免无关大重构。

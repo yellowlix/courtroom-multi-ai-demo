@@ -1,0 +1,217 @@
+/**
+ * 左侧可折叠主导航（PRD 六模块 + 战例库 + 庭审归档）。
+ * 视觉令牌与羊皮纸体系见 court-shared.css；设计规划对齐 Superdesign 项目 7d70a532-bc65-4d13-8519-72ce54221063。
+ */
+
+#appRail {
+  flex-shrink: 0;
+  width: 220px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid rgba(56, 31, 16, 0.1);
+  background: rgba(255, 252, 247, 0.72);
+  backdrop-filter: blur(14px);
+  transition: width 220ms ease;
+  z-index: 5;
+}
+
+#appRail.app-rail--collapsed {
+  width: 64px;
+}
+
+.app-rail__top {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 12px 10px 8px;
+  border-bottom: 1px solid rgba(56, 31, 16, 0.06);
+}
+
+.app-rail__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 31, 16, 0.1);
+  background: rgba(255, 255, 255, 0.45);
+  color: var(--muted, #6c5446);
+  cursor: pointer;
+  transition: background 180ms ease, color 180ms ease;
+}
+
+.app-rail__toggle:hover {
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink, #26170f);
+}
+
+.app-rail__toggle iconify-icon {
+  font-size: 1.15rem;
+}
+
+#appRail.app-rail--collapsed .app-rail__toggle-icon--open {
+  display: none;
+}
+
+#appRail:not(.app-rail--collapsed) .app-rail__toggle-icon--shut {
+  display: none;
+}
+
+.app-rail__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 10px 20px;
+}
+
+.app-rail__section-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(108, 84, 70, 0.55);
+  padding: 10px 8px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+#appRail.app-rail--collapsed .app-rail__section-title {
+  opacity: 0;
+  height: 0;
+  padding: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.app-rail__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 10px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink, #26170f);
+  text-decoration: none;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: background 180ms ease, border-color 180ms ease, color 180ms ease, opacity 180ms ease;
+}
+
+button.app-rail__item {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+}
+
+.app-rail__item:hover:not(.app-rail__item--dev):not(.app-rail__item--disabled) {
+  background: rgba(255, 255, 255, 0.55);
+  border-color: rgba(56, 31, 16, 0.06);
+}
+
+.app-rail__item--active {
+  color: #fff7ef;
+  background: linear-gradient(180deg, #a32828 0%, #8f2323 100%);
+  box-shadow: 0 8px 18px rgba(143, 35, 35, 0.2);
+}
+
+.app-rail__item--active:hover {
+  color: #fff7ef;
+  border-color: transparent;
+}
+
+.app-rail__item--dev {
+  opacity: 0.55;
+  cursor: not-allowed;
+  color: var(--muted, #6c5446);
+}
+
+.app-rail__item--dev:hover {
+  background: transparent;
+  border-color: transparent;
+}
+
+.app-rail__item--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.app-rail__ico {
+  flex-shrink: 0;
+  font-size: 1.15rem;
+  opacity: 0.92;
+}
+
+.app-rail__item--active .app-rail__ico {
+  opacity: 1;
+}
+
+.app-rail__label {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.app-rail__badge {
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgba(167, 131, 66, 0.15);
+  color: var(--gold, #a78342);
+}
+
+#appRail.app-rail--collapsed .app-rail__badge,
+#appRail.app-rail--collapsed .app-rail__label {
+  display: none;
+}
+
+#appRail.app-rail--collapsed .app-rail__item {
+  justify-content: center;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+#appRail.app-rail--collapsed .app-rail__item--dev .app-rail__ico {
+  opacity: 0.45;
+}
+
+.app-rail__divider {
+  height: 1px;
+  margin: 12px 6px;
+  background: rgba(56, 31, 16, 0.08);
+}
+
+@media (max-width: 1024px) {
+  #appRail {
+    width: 64px;
+  }
+
+  #appRail:not(.app-rail--collapsed) {
+    width: 200px;
+  }
+
+  .app-rail__section-title {
+    display: none;
+  }
+
+  .app-rail__badge,
+  .app-rail__label {
+    display: none;
+  }
+
+  .app-rail__item {
+    justify-content: center;
+  }
+}

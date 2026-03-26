@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
   const STORAGE = {
     locale: "court_ui_locale_v1",
     model: "court_model_pref_v1"
@@ -12,12 +12,15 @@
     langZhBtn: document.getElementById("langZhBtn"),
     langEnBtn: document.getElementById("langEnBtn"),
     modelInput: document.getElementById("settingsModelInput"),
+    statusMessage: document.getElementById("statusMessage"),
     headerMeta: document.getElementById("headerConfigMeta"),
     workspaceEyebrow: document.getElementById("workspaceEyebrow"),
     pageTitle: document.getElementById("pageTitle"),
+    workspaceViewBtnText: document.getElementById("workspaceViewBtnText"),
+    reviewViewBtnText: document.getElementById("reviewViewBtnText"),
     headerConfigLabel: document.getElementById("headerConfigLabel"),
     sampleBtnText: document.getElementById("sampleBtnText"),
-    settingsBtnText: document.getElementById("settingsBtnText"),
+    railSettingsLabel: document.getElementById("railSettingsLabel"),
     runBtnText: document.getElementById("runBtnText"),
     caseCenterHeading: document.getElementById("caseCenterHeading"),
     caseCenterTag: document.getElementById("caseCenterTag"),
@@ -52,7 +55,9 @@
     settingsSampleLabel: document.getElementById("settingsSampleLabel"),
     settingsSampleHint: document.getElementById("settingsSampleHint"),
     settingsNoteTitle: document.getElementById("settingsNoteTitle"),
-    settingsNoteText: document.getElementById("settingsNoteText")
+    settingsNoteText: document.getElementById("settingsNoteText"),
+    langZhHint: document.getElementById("langZhHint"),
+    langEnHint: document.getElementById("langEnHint")
   };
 
   if (!refs.overlay || !refs.panel) return;
@@ -63,9 +68,11 @@
       docTitle: "原被告 AI 法庭",
       eyebrow: "原被告对抗式民事庭审工作台",
       title: "原被告 AI 法庭",
+      workspaceView: "庭审大厅",
+      reviewView: "庭审归档",
       headerConfigLabel: "当前配置",
       sampleBtn: "更换卷宗",
-      settingsBtn: "设置",
+      railGovernanceLabel: "治理与设置",
       runBtn: "开始庭审",
       caseCenterHeading: "案件中心",
       caseCenterTag: "MVP 版本",
@@ -79,7 +86,7 @@
       evolutionTag: "收集 + 进化",
       focusHeading: "当前版本重点",
       focusItems: [
-        "顶部只保留更换卷宗、设置与开始庭审三类高频操作。",
+        "顶部保留更换卷宗与开始庭审；语言与模型在左侧边栏「治理与设置」中调整。",
         "主舞台按原告、法官、被告三席位展示同一争点的攻防顺序。",
         "右侧卷宗拆为卷宗、成长与提示链三个页签，避免信息混杂。"
       ],
@@ -104,9 +111,11 @@
       settingsModelLabel: "推理模型",
       settingsModelHint: "修改后将用于下一次庭审请求。",
       settingsSampleLabel: "操作提示",
-      settingsSampleHint: "卷宗切换保留在顶部“更换卷宗”按钮和左侧文本区，这样切换时能同时看到当前案件内容。",
+      settingsSampleHint: "卷宗切换在顶部「更换卷宗」与左侧案情区；界面语言与推理模型在左侧边栏「治理与设置」中调整。",
       settingsNoteTitle: "语言说明",
       settingsNoteText: "界面支持中英文切换；当前庭审代理仍以中文输出为主。",
+      langZhHint: "默认法庭外壳与设置文案",
+      langEnHint: "演示与分享用的英文外壳",
       sampleMetaSuffix: "个示例卷宗",
       localeMeta: "中文界面",
       tabDossier: "卷宗",
@@ -150,9 +159,11 @@
       docTitle: "Plaintiff vs Defendant AI Court",
       eyebrow: "Adversarial Civil Litigation Workspace",
       title: "Plaintiff vs Defendant AI Court",
+      workspaceView: "Courtroom",
+      reviewView: "Hearing Archive",
       headerConfigLabel: "Current Setup",
       sampleBtn: "Rotate Dossier",
-      settingsBtn: "Settings",
+      railGovernanceLabel: "Governance & Settings",
       runBtn: "Start Hearing",
       caseCenterHeading: "Case Center",
       caseCenterTag: "MVP Build",
@@ -166,7 +177,7 @@
       evolutionTag: "Collect + Evolve",
       focusHeading: "Current Focus",
       focusItems: [
-        "Keep only rotate dossier, settings, and start hearing as top-level high-frequency actions.",
+        "Keep rotate dossier and start hearing on top; language and model are under Settings in the right dossier rail.",
         "Show the same disputed issue through plaintiff, bench, and defendant lanes.",
         "Split the right dossier into dossier, growth, and prompt-chain tabs to reduce mixed context."
       ],
@@ -191,9 +202,11 @@
       settingsModelLabel: "Reasoning Model",
       settingsModelHint: "Changes apply to the next hearing request.",
       settingsSampleLabel: "Usage Note",
-      settingsSampleHint: "Dossier switching stays on the top rotate button and the left case text area so the current case remains visible.",
+      settingsSampleHint: "Rotate dossier and case text stay on the main workspace; shell language and model live under Governance & Settings in the left rail.",
       settingsNoteTitle: "Language Note",
       settingsNoteText: "The shell can switch between Chinese and English; live courtroom output still favors Chinese.",
+      langZhHint: "Default Chinese shell for labels and settings",
+      langEnHint: "English shell for demos and sharing",
       sampleMetaSuffix: "sample dossiers",
       localeMeta: "English shell",
       tabDossier: "Dossier",
@@ -250,12 +263,18 @@
     "Judge AI": "法官 AI"
   };
 
+  // Keys must cover index.html plannedRounds and server.js agentDefinitions[].role (SSE / agent-start).
   const ROLES = {
     "Establishes the plaintiff's requests, factual basis, and strongest evidence route.": "代表原告建立诉请、事实基础与最强证据路径。",
     "Attacks the plaintiff's facts, causation path, and the weight of supporting proof.": "攻击原告的事实链、因果路径与证据权重。",
     "Reinforces performance, damage logic, and why the plaintiff meets the proof threshold.": "补强履约事实、损失逻辑以及原告已达到证明标准的理由。",
     "Compresses the proof value, highlights alternative explanations, and limits liability.": "压缩证明价值、强调替代解释，并尽量收缩责任边界。",
-    "Compares both sides, weighs the evidence, and forms a likely ruling direction.": "对比双方观点、衡量证据权重，并形成可能的裁判方向。"
+    "Compares both sides, weighs the evidence, and forms a likely ruling direction.": "对比双方观点、衡量证据权重，并形成可能的裁判方向。",
+    "Represents the plaintiff and establishes the opening liability theory with facts and evidence.": "代表原告，基于事实与证据建立首轮责任主张。",
+    "Represents the defendant and attacks the plaintiff's facts, causation, and proof strength.": "代表被告，攻击原告事实、因果链与证明强度。",
+    "Strengthens the plaintiff's proof after the defense answer, focusing on performance, damages, and burden of proof.": "在被告答辩后补强原告证明，聚焦履约、损失与举证责任。",
+    "Continues to reduce the plaintiff's proof value and emphasize defects, alternative explanations, and liability boundaries.": "继续压缩原告证明价值，强调缺陷、替代解释与责任边界。",
+    "Synthesizes both sides' attacks and defenses and summarizes issues, evidentiary weight, and the likely ruling.": "归纳双方攻防、争点与证据权重，并给出可能的裁判倾向。"
   };
 
   const PROFILE_SEEDS = {
@@ -302,7 +321,7 @@
   };
 
   let locale = localStorage.getItem(STORAGE.locale) === "en" ? "en" : "zh";
-  let translating = false;
+  let scheduleTranslateRaf = 0;
 
   const phaseByEn = new Map(PHASES.map((item) => [item.en, item]));
   const phaseByZh = new Map(PHASES.map((item) => [item.zh, item]));
@@ -337,6 +356,13 @@
     if (locale === "zh") return ROLES[value] || value;
     const reverse = Object.entries(ROLES).find(([, zh]) => zh === value);
     return reverse ? reverse[0] : value;
+  }
+
+  function englishRole(value) {
+    if (!value) return value;
+    if (Object.prototype.hasOwnProperty.call(ROLES, value)) return value;
+    const key = Object.keys(ROLES).find((k) => ROLES[k] === value);
+    return key || value;
   }
 
   function outcomeText(value) {
@@ -397,7 +423,8 @@
 
     plannedRounds.forEach((item, index) => {
       item.phase = locale === "zh" ? PHASES[index].zh : PHASES[index].en;
-      item.role = locale === "zh" ? roleText(Object.keys(ROLES).find((key) => ROLES[key] === item.role) || item.role) : roleText(item.role);
+      const en = englishRole(item.role);
+      item.role = locale === "zh" ? roleText(en) : en;
     });
   }
 
@@ -406,9 +433,11 @@
     document.title = shell().docTitle;
     setText(refs.workspaceEyebrow, shell().eyebrow);
     setText(refs.pageTitle, shell().title);
+    setText(refs.workspaceViewBtnText, shell().workspaceView);
+    setText(refs.reviewViewBtnText, shell().reviewView);
     setText(refs.headerConfigLabel, shell().headerConfigLabel);
     setText(refs.sampleBtnText, shell().sampleBtn);
-    setText(refs.settingsBtnText, shell().settingsBtn);
+    setText(refs.railSettingsLabel, shell().railGovernanceLabel);
     setText(refs.runBtnText, shell().runBtn);
     setText(refs.caseCenterHeading, shell().caseCenterHeading);
     setText(refs.caseCenterTag, shell().caseCenterTag);
@@ -432,6 +461,7 @@
     setText(refs.defendantDeskHeading, shell().defendantDeskHeading);
     setText(refs.defendantDeskSubtitle, shell().defendantDeskSubtitle);
     setText(refs.defendantDeskTag, shell().defendantDeskTag);
+    if (refs.settingsBtn) refs.settingsBtn.setAttribute("aria-label", shell().railGovernanceLabel);
     setText(refs.settingsTitle, shell().settingsTitle);
     setText(refs.settingsDescription, shell().settingsDescription);
     setText(refs.languageLabel, shell().languageLabel);
@@ -441,6 +471,8 @@
     setText(refs.settingsSampleHint, shell().settingsSampleHint);
     setText(refs.settingsNoteTitle, shell().settingsNoteTitle);
     setText(refs.settingsNoteText, shell().settingsNoteText);
+    setText(refs.langZhHint, shell().langZhHint);
+    setText(refs.langEnHint, shell().langEnHint);
     syncHeaderMeta();
     syncLanguageButtons();
   }
@@ -452,13 +484,32 @@
     }
     if (text === "Streaming request failed.") return "流式请求失败。";
     if (text === "Request failed.") return "请求失败。";
+    if (text === "Resource not found.") return "请求的资源不存在。";
     if (text === "caseText cannot be empty.") return "案件文本不能为空。";
+    if (text === "Request body is not valid JSON." || text === "Invalid JSON body.") return "请求体不是合法 JSON。";
+    if (text.includes("Missing API key")) return "缺少 API 密钥。请在环境变量或 .env 中配置 LLM_API_KEY。";
+    if (text.startsWith("Model call failed:")) {
+      return `模型调用失败：${text.slice("Model call failed:".length).trim()}`;
+    }
+    const noDisplay = text.match(/^(.+?) returned no displayable content\.$/);
+    if (noDisplay) {
+      return `${agentName(noDisplay[1].trim())} 未返回可展示的庭审内容。`;
+    }
+    if (text === "Please add case materials before starting the hearing.") return "请先填写案情材料再开始庭审。";
+    if (
+      text ===
+      "The courtroom is arranging issue lanes. Plaintiff and defendant desks are now on standby."
+    ) {
+      return "法庭正在安排争点与主舞台，原告与被告席已就位。";
+    }
     if (/^Connected \d+ courtroom roles\./.test(text)) {
       return text.replace(/^Connected (\d+) courtroom roles.*$/, "已连接 $1 个法庭角色，对抗式庭审链路已启动。");
     }
-    const drafting = text.match(/^(.+?) is drafting this round\./);
-    if (drafting) {
-      return `${agentName(drafting[1])} 正在生成本轮观点，右侧卷宗会同步展示当前提示链。`;
+    if (/\bis drafting this round\b/.test(text)) {
+      const drafting = text.match(/^(.+?) is drafting this round\./);
+      if (drafting) {
+        return `${agentName(drafting[1].trim())} 正在生成本轮观点，右侧卷宗会同步展示当前提示链。`;
+      }
     }
     return text;
   }
@@ -477,9 +528,19 @@
       setText(refs.phaseProgressHint, phaseHint(phase?.hint || ""));
     }
 
-    document.querySelectorAll(".phase-progress-label").forEach((node, index) => setText(node, locale === "zh" ? PHASES[index].zh : PHASES[index].en));
-    document.querySelectorAll(".phase-label").forEach((node, index) => setText(node, locale === "zh" ? PHASES[index].zh : PHASES[index].en));
-    document.querySelectorAll(".phase-hint").forEach((node, index) => setText(node, locale === "zh" ? PHASES[index].hintZh : PHASES[index].hintEn));
+    // Three columns × five phases share the same PHASES row order; index must wrap (PHASES[5] is undefined).
+    document.querySelectorAll(".phase-progress-label").forEach((node, index) => {
+      const phase = PHASES[index % PHASES.length];
+      setText(node, locale === "zh" ? phase.zh : phase.en);
+    });
+    document.querySelectorAll(".phase-label").forEach((node, index) => {
+      const phase = PHASES[index % PHASES.length];
+      setText(node, locale === "zh" ? phase.zh : phase.en);
+    });
+    document.querySelectorAll(".phase-hint").forEach((node, index) => {
+      const phase = PHASES[index % PHASES.length];
+      setText(node, locale === "zh" ? phase.hintZh : phase.hintEn);
+    });
     document.querySelectorAll(".phase-ghost").forEach((node) => {
       node.innerHTML = locale === "zh"
         ? "这一席位在当前阶段保持留白。<br>留白能让对抗节奏更清晰。"
@@ -526,7 +587,8 @@
     });
 
     document.querySelectorAll("[data-inspector-label]").forEach((node) => {
-      const label = shell().labels[node.dataset.inspectorLabel];
+      const key = node.getAttribute("data-inspector-label") || node.dataset.inspectorLabel;
+      const label = key && shell().labels[key];
       if (label) setText(node, label);
     });
 
@@ -536,15 +598,24 @@
     document.querySelectorAll("[data-inspector-value='outcome']").forEach((node) => setText(node, outcomeText(node.dataset.outcome || node.textContent.trim())));
     document.querySelectorAll("[data-profile-label='side']").forEach((node) => {
       const side = node.closest("[data-profile-side]")?.dataset.profileSide;
-      setText(node, locale === "zh" ? (side === "plaintiff" ? "原告律师" : "被告律师") : side);
+      if (locale === "zh") {
+        setText(node, side === "plaintiff" ? "原告律师" : "被告律师");
+      } else {
+        setText(node, side === "plaintiff" ? "Plaintiff" : "Defendant");
+      }
     });
     document.querySelectorAll("[data-profile-label='hearingCount']").forEach((node) => setText(node, shell().totalHearings));
     document.querySelectorAll("[data-profile-value='hearingCount']").forEach((node) => setText(node, formatHearings(numberValue(node.textContent))));
-    document.querySelectorAll("[data-profile-value='outcome']").forEach((node) => setText(node, outcomeText(node.textContent.trim())));
+    document.querySelectorAll("[data-profile-value='outcome']").forEach((node) =>
+      setText(node, outcomeText(node.dataset.outcome || node.textContent.trim()))
+    );
 
     const inspectorMeta = document.querySelectorAll("#inspectorMeta span");
     if (inspectorMeta[0]) setText(inspectorMeta[0], phaseName(inspectorMeta[0].textContent.trim()));
-    if (inspectorMeta[2]) setText(inspectorMeta[2], formatRounds(numberValue(inspectorMeta[2].textContent)));
+    if (inspectorMeta[2]) {
+      const n = numberValue(inspectorMeta[2].textContent);
+      setText(inspectorMeta[2], locale === "zh" ? `已继承 ${n} 轮` : `Inherited ${n} rounds`);
+    }
 
     if (selectedAgentName) {
       setText(refs.inspectorTitle, agentName(selectedAgentName));
@@ -565,17 +636,31 @@
       }
     });
 
-    const statusBox = document.getElementById("statusBox");
-    if (statusBox) statusBox.textContent = translateStatusMessage(statusBox.textContent.trim());
+    if (refs.statusMessage) {
+      refs.statusMessage.textContent = translateStatusMessage(refs.statusMessage.textContent.trim());
+    }
+  }
+
+  function runLocalePass() {
+    applyShellText();
+    renderDynamicLocale();
+    if (typeof window.__courtRefreshReviewPage === "function") {
+      window.__courtRefreshReviewPage();
+    }
+    if (typeof window.__courtSyncCaseSample === "function") {
+      window.__courtSyncCaseSample();
+    }
+  }
+
+  function flushLocale() {
+    runLocalePass();
   }
 
   function scheduleTranslate() {
-    if (translating) return;
-    translating = true;
-    requestAnimationFrame(() => {
-      translating = false;
-      applyShellText();
-      renderDynamicLocale();
+    if (scheduleTranslateRaf) return;
+    scheduleTranslateRaf = requestAnimationFrame(() => {
+      scheduleTranslateRaf = 0;
+      runLocalePass();
     });
   }
 
@@ -584,6 +669,9 @@
     if (persist) localStorage.setItem(STORAGE.locale, locale);
     applyProfileSeeds();
     applyPhaseLocale();
+    if (typeof window.__courtRenderProfileRail === "function") {
+      window.__courtRenderProfileRail();
+    }
     scheduleTranslate();
   }
 
@@ -593,7 +681,7 @@
   }
 
   function bindEvents() {
-    refs.settingsBtn.addEventListener("click", () => setSettingsOpen(true));
+    refs.settingsBtn?.addEventListener("click", () => setSettingsOpen(true));
     refs.closeSettingsBtn.addEventListener("click", () => setSettingsOpen(false));
     refs.overlay.addEventListener("click", () => setSettingsOpen(false));
     refs.langZhBtn.addEventListener("click", () => setLocale("zh"));
@@ -622,4 +710,16 @@
   bindEvents();
   setSettingsOpen(false);
   setLocale(locale, false);
+
+  function openSettingsFromHash() {
+    if (location.hash === "#open-settings") {
+      setSettingsOpen(true);
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+  }
+  openSettingsFromHash();
+  window.addEventListener("hashchange", openSettingsFromHash);
+  window.__courtAgentName = agentName;
+  window.__courtScheduleTranslate = scheduleTranslate;
+  window.__courtFlushLocale = flushLocale;
 })();

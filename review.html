@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>庭审归档</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: "var(--ink)",
+            muted: "var(--muted)",
+            accent: "var(--accent)",
+            gold: "var(--gold)",
+            green: "var(--green)",
+            paper: "var(--paper)",
+            "paper-strong": "var(--paper-strong)",
+            border: "var(--border)",
+            "border-subtle": "var(--border-subtle)",
+          },
+          fontFamily: {
+            display: ['"Cormorant Garamond"', "Cormorant_Garamond", "serif"],
+            body: ['"Source Serif 4"', '"Noto Serif SC"', "serif"],
+          },
+          boxShadow: {
+            card: "var(--shadow)",
+            "card-strong": "var(--shadow-strong)",
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant_Garamond:wght@500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&family=Source+Serif+4:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/court-shared.css">
+  <link rel="stylesheet" href="/css/app-rail.css">
+  <link rel="stylesheet" href="/css/review.css">
+</head>
+<body data-app-page="review" data-page-variant="review">
+  <div class="min-h-screen relative overflow-hidden">
+    <div id="appShell" class="min-h-screen flex flex-row relative z-10">
+      <aside id="appRail" class="app-rail" aria-label="站点导航">
+        <div class="app-rail__top">
+          <button type="button" id="appRailToggle" class="app-rail__toggle" aria-expanded="true" aria-controls="appRail" aria-label="收起主导航">
+            <iconify-icon icon="lucide:chevrons-left" class="app-rail__toggle-icon--open"></iconify-icon>
+            <iconify-icon icon="lucide:chevrons-right" class="app-rail__toggle-icon--shut"></iconify-icon>
+          </button>
+        </div>
+        <div class="app-rail__scroll custom-scroll">
+          <div class="app-rail__section-title">模块</div>
+          <a href="/cases" class="app-rail__item">
+            <iconify-icon icon="lucide:folder-kanban" class="app-rail__ico"></iconify-icon>
+            <span class="app-rail__label">案件中心</span>
+          </a>
+          <a href="/courtroom" id="railHallLink" class="app-rail__item">
+            <iconify-icon icon="lucide:landmark" class="app-rail__ico"></iconify-icon>
+            <span class="app-rail__label">庭审大厅</span>
+          </a>
+          <span class="app-rail__item app-rail__item--dev" role="presentation">
+            <iconify-icon icon="lucide:dna" class="app-rail__ico"></iconify-icon>
+            <span class="app-rail__label">进化中心</span>
+            <span class="app-rail__badge">开发中</span>
+          </span>
+          <a href="/warcases" class="app-rail__item">
+            <iconify-icon icon="lucide:library" class="app-rail__ico"></iconify-icon>
+            <span class="app-rail__label">战例库</span>
+          </a>
+          <span class="app-rail__item app-rail__item--dev" role="presentation">
+            <iconify-icon icon="lucide:swords" class="app-rail__ico"></iconify-icon>
+            <span class="app-rail__label">竞技场</span>
+            <span class="app-rail__badge">开发中</span>
+          </span>
+          <a href="/courtroom#open-settings" class="app-rail__item">
+            <iconify-icon icon="lucide:settings" class="app-rail__ico"></iconify-icon>
+            <span class="app-rail__label">治理与设置</span>
+          </a>
+          <div class="app-rail__divider" role="presentation"></div>
+          <div class="app-rail__section-title">归档</div>
+          <a href="/review" id="railReviewLink" class="app-rail__item app-rail__item--active" aria-current="page">
+            <iconify-icon icon="lucide:history" class="app-rail__ico"></iconify-icon>
+            <span class="app-rail__label">庭审归档</span>
+          </a>
+        </div>
+      </aside>
+      <div class="flex-1 flex flex-col min-h-0 min-w-0">
+      <header id="headerBar" class="bg-white/30 backdrop-blur-lg border-b border-border-subtle px-8 py-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6">
+        <div id="headerIdentity" class="min-w-0">
+          <div class="flex flex-col gap-3">
+            <div>
+              <div id="reviewEyebrow" class="flex items-center gap-2 text-[11px] tracking-[0.25em] uppercase text-muted mb-1 opacity-80">
+                <iconify-icon icon="lucide:history" class="text-accent"></iconify-icon>
+                民事诉讼 AI 庭审归档
+              </div>
+              <h1 id="reviewPageTitle" class="font-display font-bold text-3xl leading-none tracking-tight text-ink">庭审归档</h1>
+            </div>
+            <div id="headerModelBox" class="flex flex-col">
+              <span id="headerConfigLabel" class="text-[10px] tracking-widest text-muted uppercase font-bold opacity-70">归档核心配置</span>
+              <div id="headerConfigMeta" class="flex flex-wrap gap-2 mt-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="headerRight" class="flex items-center justify-end gap-3 flex-wrap">
+          <span id="archiveCountMeta" class="px-4 py-2 rounded-full border border-border bg-white/40 text-ink text-[10px] font-bold tracking-[0.14em] uppercase"></span>
+          <span id="archiveModeMeta" class="px-4 py-2 rounded-full border border-[color:var(--gold-border-soft)] bg-[color:var(--gold-bg-soft)] text-gold text-[10px] font-bold tracking-[0.14em] uppercase"></span>
+        </div>
+      </header>
+
+      <main class="flex-1 min-h-0 px-8 py-8">
+        <div id="reviewLayout" class="h-full min-h-[calc(100vh-160px)] grid grid-cols-[360px_minmax(0,1fr)] gap-6">
+          <aside id="archivePanel" class="parchment-card rounded-[30px] p-6 flex flex-col min-h-0 sticky top-8 h-[calc(100vh-128px)]">
+            <div class="mb-6">
+              <div id="archiveRailEyebrow" class="text-[10px] font-bold uppercase tracking-[0.2em] text-gold mb-2">案件级归档入口</div>
+              <h2 id="archiveRailTitle" class="font-display text-[34px] leading-none font-bold text-ink">庭审归档</h2>
+              <p id="archiveRailHint" class="mt-3 text-[13px] leading-7 text-muted">每次完整庭审结束后，系统会把本场摘要写入这里；与战例库共用数据。</p>
+            </div>
+            <div id="archiveStats" class="grid grid-cols-2 gap-3 mb-5"></div>
+            <div class="border-t border-[rgba(56,31,16,0.06)] pt-5 flex-1 min-h-0 overflow-hidden flex flex-col">
+              <div id="archiveListLabel" class="text-[10px] font-bold uppercase tracking-[0.16em] text-[#6c5446]/62 mb-3">归档列表</div>
+              <div id="archiveList" class="space-y-3 overflow-y-auto custom-scroll pr-1 flex-1"></div>
+            </div>
+          </aside>
+
+          <section id="reviewDetail" class="min-h-0 overflow-y-auto custom-scroll"></section>
+        </div>
+      </main>
+      </div>
+    </div>
+  </div>
+  <script src="/js/app-shell.js"></script>
+  <script src="/js/app-rail.js"></script>
+  <script src="review-page.js"></script>
+</body>
+</html>

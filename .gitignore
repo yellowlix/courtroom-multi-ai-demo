@@ -1,3 +1,8 @@
 node_modules/
+/commit_msg.txt
 .env
 *.log
+data/review-archive.json
+data/review-archive.json.tmp
+data/cases.json
+data/cases.json.tmp

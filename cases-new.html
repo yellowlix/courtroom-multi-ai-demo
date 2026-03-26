@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>新建案件</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: "var(--ink)",
+            muted: "var(--muted)",
+            accent: "var(--accent)",
+            gold: "var(--gold)",
+            green: "var(--green)",
+            paper: "var(--paper)",
+            "paper-strong": "var(--paper-strong)",
+            border: "var(--border)",
+            "border-subtle": "var(--border-subtle)",
+          },
+          fontFamily: {
+            display: ['"Cormorant Garamond"', "Cormorant_Garamond", "serif"],
+            body: ['"Source Serif 4"', '"Noto Serif SC"', "serif"],
+          },
+          boxShadow: {
+            card: "var(--shadow)",
+            "card-strong": "var(--shadow-strong)",
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&family=Source+Serif+4:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/court-shared.css">
+  <link rel="stylesheet" href="/css/app-rail.css">
+  <link rel="stylesheet" href="/css/cases.css">
+</head>
+<body data-app-page="cases">
+  <div class="min-h-screen relative overflow-hidden">
+    <div id="appShell" class="min-h-screen flex flex-row relative z-10">
+      <aside id="appRail" class="app-rail" aria-label="站点导航">
+        <div class="app-rail__top">
+          <button type="button" id="appRailToggle" class="app-rail__toggle" aria-expanded="true" aria-controls="appRail" aria-label="收起主导航">
+            <iconify-icon icon="lucide:chevrons-left" class="app-rail__toggle-icon--open"></iconify-icon>
+            <iconify-icon icon="lucide:chevrons-right" class="app-rail__toggle-icon--shut"></iconify-icon>
+          </button>
+        </div>
+        <div class="app-rail__scroll custom-scroll">
+          <div class="app-rail__section-title">模块</div>
+          <a href="/cases" class="app-rail__item app-rail__item--active" aria-current="page">
+            <iconify-icon icon="lucide:folder-kanban" class="app-rail__ico"></iconify-icon>
+            <span class="app-rail__label">案件中心</span>
+          </a>
+          <a href="/courtroom" class="app-rail__item">
+            <iconify-icon icon="lucide:landmark" class="app-rail__ico"></iconify-icon>
+            <span class="app-rail__label">庭审大厅</span>
+          </a>
+          <span class="app-rail__item app-rail__item--dev" role="presentation">
+            <iconify-icon icon="lucide:dna" class="app-rail__ico"></iconify-icon>
+            <span class="app-rail__label">进化中心</span>
+            <span class="app-rail__badge">开发中</span>
+          </span>
+          <span class="app-rail__item app-rail__item--dev" role="presentation">
+            <iconify-icon icon="lucide:library" class="app-rail__ico"></iconify-icon>
+            <span class="app-rail__label">战例库</span>
+            <span class="app-rail__badge">开发中</span>
+          </span>
+          <span class="app-rail__item app-rail__item--dev" role="presentation">
+            <iconify-icon icon="lucide:swords" class="app-rail__ico"></iconify-icon>
+            <span class="app-rail__label">竞技场</span>
+            <span class="app-rail__badge">开发中</span>
+          </span>
+          <a href="/courtroom#open-settings" class="app-rail__item">
+            <iconify-icon icon="lucide:settings" class="app-rail__ico"></iconify-icon>
+            <span class="app-rail__label">治理与设置</span>
+          </a>
+          <div class="app-rail__divider" role="presentation"></div>
+          <div class="app-rail__section-title">归档</div>
+          <a href="/review" class="app-rail__item">
+            <iconify-icon icon="lucide:history" class="app-rail__ico"></iconify-icon>
+            <span class="app-rail__label">庭审归档</span>
+          </a>
+        </div>
+      </aside>
+      <div class="flex-1 flex flex-col min-h-0 min-w-0">
+        <header class="bg-white/30 backdrop-blur-lg border-b border-border-subtle px-8 py-5">
+          <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+            <div>
+              <a href="/cases" class="text-[12px] text-accent font-bold hover:underline mb-2 inline-block">← 返回列表</a>
+              <div class="flex items-center gap-2 text-[11px] tracking-[0.25em] uppercase text-muted mb-1 opacity-80">
+                <iconify-icon icon="lucide:file-plus" class="text-accent"></iconify-icon>
+                新建案件
+              </div>
+              <h1 class="font-display font-bold text-3xl leading-none tracking-tight text-ink">录入案情并启动庭审</h1>
+              <p class="mt-2 text-[14px] text-muted max-w-2xl">可填写结构化字段；亦可仅在底部粘贴完整案情全文。保存后将跳转庭审大厅并载入本案。</p>
+            </div>
+          </div>
+        </header>
+        <main class="cases-main">
+          <form id="caseCreateForm" class="cases-form max-w-3xl space-y-6">
+            <div class="parchment-card rounded-[28px] p-6 md:p-8 space-y-5">
+              <div>
+                <label for="fieldTitle">案件标题（可选）</label>
+                <input type="text" id="fieldTitle" name="title" placeholder="留空则使用案情首行摘要" autocomplete="off" />
+              </div>
+              <div>
+                <label for="fieldCaseType">案型标签</label>
+                <input type="text" id="fieldCaseType" name="caseType" value="民事争议" autocomplete="off" />
+              </div>
+              <div>
+                <label for="fieldSummary">案情摘要</label>
+                <textarea id="fieldSummary" name="summary" placeholder="事实经过与背景"></textarea>
+              </div>
+              <div>
+                <label for="fieldPlaintiffClaim">原告诉求</label>
+                <textarea id="fieldPlaintiffClaim" name="plaintiffClaim" placeholder="诉讼请求与依据"></textarea>
+              </div>
+              <div>
+                <label for="fieldDefendantDirection">被告答辩方向</label>
+                <textarea id="fieldDefendantDirection" name="defendantDirection" placeholder="抗辩要点"></textarea>
+              </div>
+              <div>
+                <label for="fieldEvidence">证据材料（要点）</label>
+                <textarea id="fieldEvidence" name="evidenceNotes" placeholder="书证、物证、证人等要点"></textarea>
+              </div>
+              <div class="pt-2 border-t border-border-subtle">
+                <label for="fieldCaseText">或：完整案情全文（若填写则优先于上方结构化字段）</label>
+                <textarea id="fieldCaseText" name="caseText" class="min-h-[180px]" placeholder="直接粘贴律师函、起诉状合并文本等"></textarea>
+              </div>
+              <p id="caseFormError" class="text-[13px] text-accent font-medium min-h-[1.25rem]" role="alert"></p>
+              <div class="flex flex-wrap gap-3">
+                <button type="submit" id="caseFormSubmit" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-accent text-white text-[14px] font-bold shadow-md hover:opacity-95">
+                  保存并去庭审
+                </button>
+                <a href="/cases" class="inline-flex items-center justify-center px-6 py-3 rounded-full border border-border text-ink text-[14px] font-bold hover:bg-white/50">取消</a>
+              </div>
+            </div>
+          </form>
+        </main>
+      </div>
+    </div>
+  </div>
+  <script src="/js/app-shell.js"></script>
+  <script src="/js/app-rail.js"></script>
+  <script src="/js/cases-new.js"></script>
+</body>
+</html>

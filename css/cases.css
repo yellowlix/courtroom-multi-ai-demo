@@ -1,0 +1,79 @@
+/* 案件中心 / 新建案件 — 列表与表单补充（令牌见 court-shared.css） */
+.cases-main {
+  flex: 1;
+  min-height: 0;
+  padding: 2rem;
+}
+
+.cases-table-wrap {
+  overflow-x: auto;
+}
+
+.cases-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+}
+
+.cases-table th,
+.cases-table td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.cases-table th {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.cases-table tr:hover td {
+  background: rgba(255, 255, 252, 0.35);
+}
+
+.cases-empty {
+  padding: 3rem 1.5rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.cases-form label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.cases-form input[type="text"],
+.cases-form textarea,
+.cases-form select {
+  width: 100%;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.45);
+  padding: 12px 14px;
+  font-size: 14px;
+  color: var(--ink);
+  outline: none;
+}
+
+.cases-form textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.cases-form input:focus,
+.cases-form textarea:focus,
+.cases-form select:focus {
+  border-color: rgba(143, 35, 35, 0.35);
+  box-shadow: 0 0 0 3px rgba(143, 35, 35, 0.08);
+}

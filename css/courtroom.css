@@ -1,0 +1,445 @@
+/* Courtroom hall (/). Requires court-shared.css */
+    .phase-slot {
+      position: relative;
+      min-height: 228px;
+      padding: 8px 0 10px 22px;
+      border-top: 1px solid rgba(56, 31, 16, 0.05);
+    }
+
+    .phase-slot:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+
+    .phase-slot::before {
+      content: "";
+      position: absolute;
+      left: 6px;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: linear-gradient(
+        to bottom,
+        rgba(167, 131, 66, 0),
+        rgba(167, 131, 66, 0.26) 15%,
+        rgba(167, 131, 66, 0.26) 85%,
+        rgba(167, 131, 66, 0)
+      );
+    }
+
+    .phase-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: rgba(108, 84, 70, 0.88);
+    }
+
+    .phase-label::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(167, 131, 66, 0.28);
+      background: rgba(255, 255, 255, 0.84);
+      box-shadow: 0 0 0 4px rgba(167, 131, 66, 0.06);
+    }
+
+    .phase-hint {
+      font-size: 11px;
+      letter-spacing: 0.03em;
+      color: rgba(108, 84, 70, 0.72);
+    }
+
+    .phase-slot-body {
+      min-height: 162px;
+      margin-top: 14px;
+    }
+
+    .phase-ghost {
+      min-height: 144px;
+      border-radius: 24px;
+      border: 1px dashed rgba(56, 31, 16, 0.08);
+      background: rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: rgba(108, 84, 70, 0.54);
+      font-size: 12px;
+      line-height: 1.8;
+    }
+
+    .timeline-card {
+      opacity: 0;
+      transform: translateY(16px);
+      animation: rise 480ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+
+    .timeline-card.is-selected {
+      border-color: rgba(143, 35, 35, 0.34) !important;
+      background: var(--paper-strong) !important;
+      box-shadow: var(--shadow-strong);
+      transform: translateY(-2px);
+    }
+
+    .timeline-card.streaming {
+      border-color: rgba(143, 35, 35, 0.24);
+      background: rgba(255, 255, 255, 0.86);
+    }
+
+    .timeline-card.placeholder {
+      opacity: 1;
+      transform: none;
+      animation: none;
+      background: rgba(255, 252, 247, 0.34);
+      border-style: dashed;
+      box-shadow: none;
+    }
+
+    .tone-plaintiff {
+      background: linear-gradient(180deg, rgba(143, 35, 35, 0.08), rgba(255, 250, 240, 0.72));
+    }
+
+    .tone-bench {
+      background: linear-gradient(180deg, rgba(167, 131, 66, 0.08), rgba(255, 250, 240, 0.78));
+    }
+
+    .tone-defendant {
+      background: linear-gradient(180deg, rgba(40, 89, 67, 0.08), rgba(255, 250, 240, 0.76));
+    }
+
+    .tone-verdict {
+      box-shadow: 0 20px 50px rgba(167, 131, 66, 0.16);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .status-pending {
+      color: rgba(108, 84, 70, 0.9);
+      background: rgba(108, 84, 70, 0.07);
+      border: 1px solid rgba(108, 84, 70, 0.12);
+    }
+
+    .status-live {
+      color: var(--accent);
+      background: rgba(143, 35, 35, 0.08);
+      border: 1px solid rgba(143, 35, 35, 0.14);
+    }
+
+    .status-done {
+      color: var(--green);
+      background: rgba(40, 89, 67, 0.08);
+      border: 1px solid rgba(40, 89, 67, 0.14);
+    }
+
+    .pulse-dot::after {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-left: 8px;
+      animation: pulse 1.8s infinite;
+    }
+
+    .stream-skeleton {
+      display: grid;
+      gap: 10px;
+    }
+
+    .stream-line {
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(38, 23, 15, 0.05), rgba(38, 23, 15, 0.11), rgba(38, 23, 15, 0.05));
+      background-size: 220% 100%;
+      animation: shimmer 1.9s linear infinite;
+    }
+
+    .stream-line:nth-child(2) {
+      width: 88%;
+    }
+
+    .stream-line:nth-child(3) {
+      width: 74%;
+    }
+
+    .preview-content {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 7;
+      overflow: hidden;
+      min-height: 96px;
+      position: relative;
+    }
+
+    .preview-content::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 36px;
+      background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 250, 240, 0.92));
+      pointer-events: none;
+    }
+
+    .profile-mini {
+      background: rgba(255, 255, 255, 0.32);
+      border: 1px solid rgba(56, 31, 16, 0.08);
+      border-radius: 24px;
+      padding: 18px;
+    }
+
+    .dossier-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .dossier-stat {
+      background: rgba(38, 23, 15, 0.02);
+      border: 1px solid rgba(38, 23, 15, 0.05);
+      border-radius: 18px;
+      padding: 14px;
+    }
+
+    .evolution-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 7px 10px;
+      border-radius: 999px;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      font-weight: 700;
+      background: rgba(167, 131, 66, 0.1);
+      border: 1px solid rgba(167, 131, 66, 0.18);
+      color: var(--gold);
+    }
+
+    .code-block {
+      font-family: "Source Serif 4", "Noto Serif SC", serif;
+      font-weight: 400;
+      letter-spacing: 0.01em;
+    }
+
+    .settings-overlay {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease;
+    }
+
+    .settings-overlay.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .settings-panel {
+      opacity: 0;
+      transform: translateY(-12px) scale(0.98);
+      pointer-events: none;
+      transition: transform 240ms ease, opacity 240ms ease;
+    }
+
+    .settings-panel.is-open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .phase-progress-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(108, 84, 70, 0.18);
+      background: rgba(255, 255, 255, 0.78);
+      transition: all 220ms ease;
+      box-shadow: 0 0 0 4px rgba(167, 131, 66, 0.05);
+    }
+
+    .phase-progress-step.is-active .phase-progress-dot {
+      background: rgba(143, 35, 35, 0.92);
+      border-color: rgba(143, 35, 35, 0.92);
+      box-shadow: 0 0 0 6px rgba(143, 35, 35, 0.08);
+      transform: scale(1.08);
+    }
+
+    .phase-progress-step.is-complete .phase-progress-dot {
+      background: rgba(167, 131, 66, 0.9);
+      border-color: rgba(167, 131, 66, 0.9);
+    }
+
+    .phase-progress-step.is-active .phase-progress-label {
+      color: #8f2323;
+    }
+
+    .phase-progress-step.is-complete .phase-progress-label {
+      color: #8a6a35;
+    }
+
+    .phase-slot.is-active-phase {
+      background: linear-gradient(90deg, rgba(143, 35, 35, 0.05), rgba(255, 255, 255, 0));
+    }
+
+    .phase-slot.is-active-phase .phase-label::before {
+      background: rgba(143, 35, 35, 0.92);
+      border-color: rgba(143, 35, 35, 0.92);
+      box-shadow: 0 0 0 5px rgba(143, 35, 35, 0.08);
+    }
+
+    .inspector-tab {
+      border-radius: 999px;
+      padding: 10px 14px;
+      border: 1px solid rgba(56, 31, 16, 0.08);
+      background: rgba(255, 255, 255, 0.45);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(108, 84, 70, 0.86);
+      transition: all 180ms ease;
+    }
+
+    .inspector-tab:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.74);
+      border-color: rgba(143, 35, 35, 0.18);
+    }
+
+    .inspector-tab.is-active {
+      color: #8f2323;
+      background: rgba(143, 35, 35, 0.08);
+      border-color: rgba(143, 35, 35, 0.22);
+      box-shadow: 0 10px 24px rgba(143, 35, 35, 0.08);
+    }
+
+    .inspector-tab:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    @keyframes rise {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.6); opacity: 0.32; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -20% 0; }
+    }
+
+    /* 六阶段每轮四块 + 法官扩展块 */
+    .round-blocks-root {
+      width: 100%;
+    }
+
+    .round-blocks-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 12px;
+      margin-top: 4px;
+    }
+
+    .round-block {
+      border-radius: 14px;
+      border: 1px solid rgba(56, 31, 16, 0.1);
+      background: rgba(255, 255, 255, 0.72);
+      padding: 10px 12px;
+      min-height: 56px;
+    }
+
+    .round-block--judge {
+      border-color: rgba(143, 35, 35, 0.22);
+      background: rgba(143, 35, 35, 0.04);
+    }
+
+    .round-block-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(108, 84, 70, 0.78);
+      margin-bottom: 6px;
+    }
+
+    .round-block-body {
+      font-size: 13px;
+      line-height: 1.65;
+      color: rgba(38, 23, 15, 0.92);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    @media (max-width: 1440px) {
+      #contentShell {
+        flex-direction: column;
+      }
+
+      #controlSidebar,
+      #inspector {
+        width: 100%;
+      }
+
+      #boardShell {
+        min-height: 980px;
+      }
+    }
+
+    @media (max-width: 1024px) {
+      #boardGrid {
+        grid-template-columns: 1fr;
+      }
+
+      #headerBar {
+        grid-template-columns: 1fr;
+        align-items: flex-start;
+      }
+
+      #headerIdentity,
+      #headerActions,
+      #headerModelBox {
+        width: 100%;
+      }
+
+      #headerActions {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+      }
+
+      #headerActions button,
+      #modelInput {
+        width: 100%;
+      }
+
+      .dossier-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .round-blocks-grid {
+        grid-template-columns: 1fr;
+      }
+    }

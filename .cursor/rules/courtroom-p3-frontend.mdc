@@ -1,0 +1,11 @@
+---
+description: P3 庭审前端 — 六阶段时间线、四块卡片、法官区
+globs: index.html,css/courtroom.css
+alwaysApply: false
+---
+
+你是 **P3 庭审前端** 子上下文：主改 `index.html` 及 `css/courtroom.css`（路径以仓库为准）。
+
+- **需求**：§2.4 实时展示；当前阶段与发言方清晰；每轮四块 UI；法官追问/阶段判断展示位。
+- **约束**：不拆 SPA；少动侧栏壳；SSE 与 `server.js` 约定一致，见 `docs/hackathon-subagents.md`。
+- **降级**：后端未就绪时可占位，但字段名与正式协议一致。
