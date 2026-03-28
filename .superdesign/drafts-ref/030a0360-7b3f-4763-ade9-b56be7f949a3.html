@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>庭审归档 | 智慧法院系统</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <meta name="view-transition" content="same-origin">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Noto+Serif+SC:wght@300;400;600;700&display=swap');
+
+    :root {
+      --paper: rgba(255, 250, 240, 0.76);
+      --paper-strong: rgba(255, 255, 252, 0.92);
+      --ink: #26170f;
+      --muted: #6c5446;
+      --accent: #8f2323;
+      --accent-deep: #6b1a1a;
+      --gold: #a78342;
+      --gold-border-soft: rgba(167, 131, 66, 0.2);
+      --gold-bg-soft: rgba(167, 131, 66, 0.08);
+      --border: rgba(56, 31, 16, 0.12);
+      --shadow: 0 12px 40px rgba(61, 33, 17, 0.08);
+      --shadow-strong: 0 20px 50px rgba(61, 33, 17, 0.12);
+      --font-display: 'Cormorant Garamond', serif;
+      --font-body: 'Noto Serif SC', serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(56, 31, 16, 0.24) transparent;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: var(--font-body);
+      background: 
+        radial-gradient(circle at 12% 10%, rgba(167, 131, 66, 0.18), transparent 36%),
+        radial-gradient(circle at 84% 88%, rgba(143, 35, 35, 0.12), transparent 32%),
+        linear-gradient(140deg, #f8f3e6 0%, #e8ddca 100%);
+      min-height: 100vh;
+      position: relative;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image: 
+        linear-gradient(rgba(63, 42, 29, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(63, 42, 29, 0.02) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .font-display { font-family: var(--font-display); }
+    
+    #appRail {
+      flex-shrink: 0;
+      width: 220px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid rgba(56, 31, 16, 0.1);
+      background: rgba(255, 252, 247, 0.72);
+      backdrop-filter: blur(14px);
+      transition: width 220ms ease;
+      z-index: 50;
+      position: relative;
+    }
+
+    #appRail.app-rail--collapsed {
+      width: 64px;
+    }
+
+    .app-rail__top {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 12px 10px 8px;
+      border-bottom: 1px solid rgba(56, 31, 16, 0.06);
+    }
+
+    .app-rail__toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid rgba(56, 31, 16, 0.1);
+      background: rgba(255, 255, 255, 0.45);
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 180ms ease, color 180ms ease;
+    }
+
+    #appRail.app-rail--collapsed .app-rail__toggle-icon--open { display: none; }
+    #appRail:not(.app-rail--collapsed) .app-rail__toggle-icon--shut { display: none; }
+
+    .app-rail__scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 10px 20px;
+    }
+
+    .app-rail__section-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(108, 84, 70, 0.55);
+      padding: 10px 8px 6px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    #appRail.app-rail--collapsed .app-rail__section-title { opacity: 0; height: 0; padding: 0; }
+
+    .app-rail__item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 8px 12px;
+      margin-bottom: 4px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      text-decoration: none;
+      transition: all 180ms ease;
+      border: 1px solid transparent;
+    }
+
+    .app-rail__item:hover:not(.app-rail__item--active) {
+      background: rgba(255, 255, 255, 0.55);
+      border-color: rgba(56, 31, 16, 0.06);
+    }
+
+    .app-rail__item--active {
+      color: #fff7ef;
+      background: linear-gradient(180deg, #a32828 0%, #8f2323 100%);
+      box-shadow: 0 8px 18px rgba(143, 35, 35, 0.2);
+    }
+
+    #appRail.app-rail--collapsed .app-rail__label { display: none; }
+    #appRail.app-rail--collapsed .app-rail__item { justify-content: center; padding: 8px; }
+
+    .app-rail__divider {
+      height: 1px;
+      margin: 12px 6px;
+      background: rgba(56, 31, 16, 0.08);
+    }
+
+    .parchment-card {
+      background: var(--paper);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      transition: all 220ms ease;
+    }
+
+    .verdict-stamp {
+      transform: rotate(-12deg);
+      border: 3px double var(--accent);
+      color: var(--accent);
+      text-transform: uppercase;
+      font-weight: 700;
+      padding: 0.5rem 1rem;
+      opacity: 0.8;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(56, 31, 16, 0.15);
+      border-radius: 999px;
+    }
+
+    @view-transition {
+      navigation: auto;
+    }
+    
+    @media (max-width: 1024px) {
+      #appRail { width: 64px; }
+      #appRail:not(.app-rail--collapsed) { width: 200px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="flex h-screen overflow-hidden relative z-10">
+    <!-- Side Rail Alignment -->
+    <aside id="appRail">
+      <div class="app-rail__top">
+        <button id="railToggle" class="app-rail__toggle">
+          <iconify-icon icon="lucide:chevron-left" class="app-rail__toggle-icon--open text-lg"></iconify-icon>
+          <iconify-icon icon="lucide:chevron-right" class="app-rail__toggle-icon--shut text-lg"></iconify-icon>
+        </button>
+      </div>
+      
+      <div class="app-rail__scroll custom-scroll">
+        <div class="app-rail__section-title">工作台</div>
+        <a id="nav-consult" href="/consult" class="app-rail__item">
+          <iconify-icon icon="lucide:message-square" class="text-xl shrink-0"></iconify-icon>
+          <span class="app-rail__label">法律咨询</span>
+        </a>
+        <a id="nav-matters" href="/matters" class="app-rail__item">
+          <iconify-icon icon="lucide:briefcase" class="text-xl shrink-0"></iconify-icon>
+          <span class="app-rail__label">我的纠纷</span>
+        </a>
+        <a id="nav-courtroom" href="/courtroom" class="app-rail__item">
+          <iconify-icon icon="lucide:gavel" class="text-xl shrink-0"></iconify-icon>
+          <span class="app-rail__label">庭审大厅</span>
+        </a>
+        <a id="nav-prompt" href="/prompt-context" class="app-rail__item">
+          <iconify-icon icon="lucide:terminal" class="text-xl shrink-0"></iconify-icon>
+          <span class="app-rail__label">上下文与 Prompt</span>
+        </a>
+
+        <div class="app-rail__divider"></div>
+        
+        <div class="app-rail__section-title">归档</div>
+        <a id="nav-review" href="/review" class="app-rail__item app-rail__item--active">
+          <iconify-icon icon="lucide:archive" class="text-xl shrink-0"></iconify-icon>
+          <span class="app-rail__label">庭审归档</span>
+        </a>
+
+        <div class="flex-1"></div>
+        
+        <div class="app-rail__divider"></div>
+        <a id="nav-settings" href="/settings" class="app-rail__item">
+          <iconify-icon icon="lucide:settings" class="text-xl shrink-0"></iconify-icon>
+          <span class="app-rail__label">设置</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Layout Area -->
+    <div class="flex-1 flex flex-col relative">
+      <!-- Top Header Alignment -->
+      <header class="h-16 flex items-center justify-between px-8 bg-white/40 backdrop-blur-md border-b border-black/5 z-40">
+        <div class="flex items-center gap-2 text-[13px] text-muted font-medium">
+          <iconify-icon icon="lucide:home" class="mr-1 opacity-50"></iconify-icon>
+          <a id="bc-archive" href="/review" class="hover:text-ink transition-colors">庭审归档</a>
+          <span class="text-black/20">/</span>
+          <span class="text-ink">案件回顾：沪民初(2024) 0815号</span>
+        </div>
+        
+        <div class="flex items-center gap-4">
+          <button id="btn-export" class="text-[10px] font-bold uppercase tracking-widest text-muted hover:text-ink px-4 py-2 border border-black/10 rounded-full transition-all">
+            导出 PDF
+          </button>
+          <button id="btn-share" class="bg-accent text-[#fff7ef] px-6 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest hover:bg-accent-deep shadow-lg transition-all">
+            分享报告
+          </button>
+        </div>
+      </header>
+
+      <!-- Content Container -->
+      <main class="flex-1 flex overflow-hidden">
+        <!-- Left Archive List -->
+        <aside class="w-80 border-r border-black/5 bg-white/10 overflow-y-auto custom-scroll">
+          <div class="p-6">
+            <div class="flex items-center justify-between mb-6">
+              <h2 class="font-display text-xl font-bold italic tracking-tight text-ink">近期归档</h2>
+              <iconify-icon icon="lucide:filter" class="text-muted cursor-pointer hover:text-ink"></iconify-icon>
+            </div>
+
+            <div class="space-y-3">
+              <!-- Archive Items -->
+              <div class="p-4 parchment-card rounded-xl border-l-4 border-l-gold shadow-sm">
+                <p class="text-[10px] text-gold font-bold uppercase tracking-widest mb-1">2024年3月26日</p>
+                <h3 class="text-sm font-bold text-ink mb-2 leading-relaxed">某知名互联网公司劳动纠纷仲裁案</h3>
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] px-2 py-0.5 bg-green-100/50 text-green-800 rounded-md">原告胜诉</span>
+                  <span class="text-[10px] text-muted italic font-display">ID: #815</span>
+                </div>
+              </div>
+
+              <div class="p-4 parchment-card rounded-xl opacity-60 hover:opacity-100 cursor-pointer transition-all">
+                <p class="text-[10px] text-muted font-bold uppercase tracking-widest mb-1">2024年3月12日</p>
+                <h3 class="text-sm font-bold text-ink mb-2 leading-relaxed">张某诉李某房屋租赁合同违约纠纷</h3>
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] px-2 py-0.5 bg-red-100/50 text-red-800 rounded-md">被告胜诉</span>
+                  <span class="text-[10px] text-muted italic font-display">ID: #792</span>
+                </div>
+              </div>
+
+              <div class="p-4 parchment-card rounded-xl opacity-60 hover:opacity-100 cursor-pointer transition-all">
+                <p class="text-[10px] text-muted font-bold uppercase tracking-widest mb-1">2024年2月28日</p>
+                <h3 class="text-sm font-bold text-ink mb-2 leading-relaxed">知识产权侵权案：跨国贸易纠纷</h3>
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] px-2 py-0.5 bg-amber-100/50 text-amber-800 rounded-md">已撤诉</span>
+                  <span class="text-[10px] text-muted italic font-display">ID: #654</span>
+                </div>
+              </div>
+            </div>
+
+            <button id="btn-import" class="w-full mt-6 p-4 border-2 border-dashed border-black/10 rounded-xl flex items-center justify-center gap-3 text-muted hover:text-ink hover:border-black/30 transition-all">
+              <iconify-icon icon="lucide:upload-cloud"></iconify-icon>
+              <span class="text-[10px] font-bold uppercase tracking-widest">导入本地案件</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Right Recap Detail -->
+        <section class="flex-1 overflow-y-auto custom-scroll p-8 lg:p-16 space-y-16">
+          <div class="max-w-4xl mx-auto">
+            <!-- Header Info -->
+            <div class="flex justify-between items-start mb-16 border-b border-gold/20 pb-12">
+              <div class="space-y-4">
+                <h1 class="text-4xl lg:text-5xl font-display font-bold text-ink tracking-tight leading-tight">
+                  关于某知名互联网公司<br/>劳动纠纷仲裁案的复盘记录
+                </h1>
+                <div class="flex gap-8 text-[11px] font-bold uppercase tracking-widest text-muted">
+                  <div class="flex items-center gap-2">
+                    <iconify-icon icon="lucide:calendar" class="text-gold"></iconify-icon>
+                    <span>审结日期: 2024-03-26</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <iconify-icon icon="lucide:user" class="text-gold"></iconify-icon>
+                    <span>审判长: 罗伯特·哈里森</span>
+                  </div>
+                </div>
+              </div>
+              
+              <div class="verdict-stamp text-2xl font-display mt-4 border-double">
+                原告胜诉
+              </div>
+            </div>
+
+            <!-- Recap Sections -->
+            <div class="space-y-20">
+              <!-- 1. 法官理由 -->
+              <div class="space-y-6">
+                <div class="flex items-center gap-4">
+                  <span class="text-4xl font-display text-gold italic opacity-30 select-none">01</span>
+                  <h2 class="text-2xl font-display font-bold italic border-b-2 border-gold pb-1">法官裁决理由摘录</h2>
+                </div>
+                <div class="parchment-card p-10 rounded-2xl relative">
+                  <iconify-icon icon="lucide:quote" class="absolute top-6 right-8 text-5xl text-gold/10"></iconify-icon>
+                  <p class="text-xl leading-relaxed font-body text-ink italic">
+                    “本庭经审理认为，原告所提供的电子考勤记录与第三方社交软件沟通记录具有高度关联性，足以形成完整的证据链。在数字化办公日益普及的今天，司法应当对‘隐形加班’持有更严谨的审视态度，以维护劳动者的合法权益。”
+                  </p>
+                </div>
+              </div>
+
+              <!-- 2. 关键争点 -->
+              <div class="space-y-6">
+                <div class="flex items-center gap-4">
+                  <span class="text-4xl font-display text-gold italic opacity-30 select-none">02</span>
+                  <h2 class="text-2xl font-display font-bold italic border-b-2 border-gold pb-1">庭审关键争点</h2>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div class="p-8 parchment-card border-none shadow-sm rounded-2xl">
+                    <h4 class="text-xs font-bold text-gold uppercase tracking-widest mb-3">争点一：加班事实认定</h4>
+                    <p class="text-sm leading-relaxed text-muted">判定远程办公期间，非正式通知下的工作沟通是否计入法定加班时长。</p>
+                  </div>
+                  <div class="p-8 parchment-card border-none shadow-sm rounded-2xl">
+                    <h4 class="text-xs font-bold text-gold uppercase tracking-widest mb-3">争点二：竞业协议效力</h4>
+                    <p class="text-sm leading-relaxed text-muted">被告主张的原告入职竞争对手公司是否违反双方签署的《竞业避止协议》。</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. 核心证据 -->
+              <div class="space-y-6">
+                <div class="flex items-center gap-4">
+                  <span class="text-4xl font-display text-gold italic opacity-30 select-none">03</span>
+                  <h2 class="text-2xl font-display font-bold italic border-b-2 border-gold pb-1">关键证据链条</h2>
+                </div>
+                <div class="space-y-4">
+                  <div class="flex items-start gap-6 p-6 parchment-card rounded-2xl">
+                    <div class="w-12 h-12 shrink-0 bg-gold/10 rounded-xl flex items-center justify-center text-gold">
+                      <iconify-icon icon="lucide:file-check" class="text-2xl"></iconify-icon>
+                    </div>
+                    <div>
+                      <p class="text-base font-bold text-ink">E-01: 企业微信沟通日志公证件</p>
+                      <p class="text-sm text-muted mt-2">由权威公证机构出具，证明了在节假日期间仍存在高频次、高强度的指令分发与工作汇报，证据力被合议庭采纳。</p>
+                    </div>
+                  </div>
+                  <div class="flex items-start gap-6 p-6 parchment-card rounded-2xl">
+                    <div class="w-12 h-12 shrink-0 bg-gold/10 rounded-xl flex items-center justify-center text-gold">
+                      <iconify-icon icon="lucide:map-pin" class="text-2xl"></iconify-icon>
+                    </div>
+                    <div>
+                      <p class="text-base font-bold text-ink">E-04: 办公大楼出入闸机记录</p>
+                      <p class="text-sm text-muted mt-2">作为关键辅助证据，证明了原告在主张加班的时间段内确实身处办公场域，排除了虚假主张的可能性。</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4. 双方优劣势 -->
+              <div class="space-y-6">
+                <div class="flex items-center gap-4">
+                  <span class="text-4xl font-display text-gold italic opacity-30 select-none">04</span>
+                  <h2 class="text-2xl font-display font-bold italic border-b-2 border-gold pb-1">攻防策略回顾</h2>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-0 border border-border rounded-2xl overflow-hidden shadow-sm parchment-card">
+                  <!-- Prosecutor / Plaintiff -->
+                  <div class="p-10 border-r border-border">
+                    <div class="flex items-center gap-3 mb-8">
+                      <div class="w-10 h-10 bg-green-900 text-[#fff7ef] rounded-full flex items-center justify-center font-display font-bold italic">P</div>
+                      <h4 class="text-xs font-bold uppercase tracking-widest text-green-900">原告 (委派律师)</h4>
+                    </div>
+                    <ul class="space-y-6">
+                      <li class="flex items-start gap-4">
+                        <iconify-icon icon="lucide:trending-up" class="text-green-700 mt-0.5"></iconify-icon>
+                        <span class="text-sm text-ink"><strong>优势：</strong>证据公证前置，在首轮庭审阶段极大限制了被告的反击空间。</span>
+                      </li>
+                      <li class="flex items-start gap-4">
+                        <iconify-icon icon="lucide:alert-circle" class="text-amber-700 mt-0.5"></iconify-icon>
+                        <span class="text-sm text-ink"><strong>劣势：</strong>对赔偿金额的细化计算在质证环节稍显仓促，被被告法务质疑其合规性。</span>
+                      </li>
+                    </ul>
+                  </div>
+                  <!-- Defense -->
+                  <div class="p-10 bg-black/5">
+                    <div class="flex items-center gap-3 mb-8">
+                      <div class="w-10 h-10 bg-red-900 text-[#fff7ef] rounded-full flex items-center justify-center font-display font-bold italic">D</div>
+                      <h4 class="text-xs font-bold uppercase tracking-widest text-red-900">被告 (法务团队)</h4>
+                    </div>
+                    <ul class="space-y-6">
+                      <li class="flex items-start gap-4">
+                        <iconify-icon icon="lucide:trending-up" class="text-green-700 mt-0.5"></iconify-icon>
+                        <span class="text-sm text-ink"><strong>优势：</strong>对竞业协议法律条款的援引极为严密，成功争取到部分免责。</span>
+                      </li>
+                      <li class="flex items-start gap-4">
+                        <iconify-icon icon="lucide:alert-circle" class="text-red-700 mt-0.5"></iconify-icon>
+                        <span class="text-sm text-ink"><strong>劣势：</strong>过度纠结于考勤细节，忽略了法官对劳动者保护的核心关切。</span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Footer Quote -->
+            <div class="pt-16 text-center border-t border-gold/10 opacity-40 italic font-display pb-10">
+              <p>“Law is not only a set of rules but a reflection of a society's soul.”</p>
+              <p class="text-[10px] mt-3 uppercase tracking-[0.2em] font-sans">— Case Archive System v2.4.0 —</p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const rail = document.getElementById('appRail');
+    const toggle = document.getElementById('railToggle');
+
+    // Persistence
+    const isCollapsed = localStorage.getItem('court_app_rail_collapsed') === 'true';
+    if (isCollapsed) {
+      rail.classList.add('app-rail--collapsed');
+    }
+
+    toggle.addEventListener('click', () => {
+      const newState = rail.classList.toggle('app-rail--collapsed');
+      localStorage.setItem('court_app_rail_collapsed', newState);
+    });
+  </script>
+</body>
+</html>

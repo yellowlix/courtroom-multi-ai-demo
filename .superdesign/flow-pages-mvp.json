@@ -1,0 +1,34 @@
+[
+  {
+    "title": "整理稿库 /drafts",
+    "prompt": "Full page matching the same app shell and tokens as the source draft: breadcrumb 当前 整理稿库 /drafts. Toolbar: button 新建空白稿. Table columns: 标题, 摘要一行, 更新时间, 来源会话, 操作 with 编辑 and 进庭. Sample row for 未命名整理稿-001. Parchment table on warm background. Use ONLY design-system.md and court-shared.css tokens; Chinese UI."
+  },
+  {
+    "title": "整理稿编辑 /drafts/:id",
+    "prompt": "Same app shell. Breadcrumb 当前 整理稿编辑. Form: title field, sections 案情摘要, 仲裁请求申请人主张, 被申请人答辩方向, 证据与线索 as parchment text areas. Footer buttons 保存 and 用此稿进庭. Labor-arbitration copy. Same visual system as source draft; no new colors or fonts."
+  },
+  {
+    "title": "我的纠纷 /matters",
+    "prompt": "Same app shell. Breadcrumb 当前 我的纠纷 /matters. Top tabs: 整理稿 and 案件 with active state for 整理稿. Under 整理稿 tab: table 稿标题 摘要 更新 操作 编辑 用此稿进庭. Show how switching to 案件 tab would show case list with filters and 新建案件 — use single mock focused on drafts tab with tab bar visible. Tokens from court-shared.css only."
+  },
+  {
+    "title": "我的纠纷 案件详情 /matters",
+    "prompt": "Same app shell. State: tab=cases with caseId. Left narrow case list with one selected; right detail panel with 进入庭审 复盘 review, sections 摘要 请求 证据 归档 runs. Split view parchment layout. Match design system; Chinese labels."
+  },
+  {
+    "title": "新建案件 /cases/new",
+    "prompt": "Same app shell. Breadcrumb 我的纠纷 新建案件 /cases/new. Form sections 基本信息: 案名, 案型 dropdown 劳动仲裁 default, 案情摘要 textarea. 诉请与答辩: 申请人请求, 被申请人答辩方向. Evidence upload zone. Footer 取消 保存草稿. Compatible secondary path; same tokens and rail as other pages."
+  },
+  {
+    "title": "庭审大厅 /courtroom",
+    "prompt": "Same app shell and tokens. Breadcrumb 庭审大厅 /courtroom. Three-column layout: left case/evidence and 更换卷宗 开始庭审; center three seats 法官 原告 被告 with phase progress; right Inspector tabs Prompt 卷宗 成长. PRD sidebar note optional. Editorial courtroom stage, not a generic dashboard. Use accent and gold sparingly per design-system."
+  },
+  {
+    "title": "庭审归档 /review",
+    "prompt": "Same app shell. Breadcrumb 庭审归档 /review. Left column archive list with dates; right panel recap: 胜负倾向, 法官理由摘录, 争点 证据 优劣势 blocks. Parchment split layout matching review-recap.md. Tokens only from context files."
+  },
+  {
+    "title": "上下文与 Prompt /prompt-context",
+    "prompt": "Same app shell. Breadcrumb 上下文与 Prompt /prompt-context. Sub-tabs: 上下文卡片, Prompt基底与模式, 待确认建议. Card list with enable checkboxes, 固定顺序, 字符上限 field. Shared base textarea plus mode tabs consult plaintiff defendant judge. Pending suggestions row with 并入卡片库 丢弃. Dense but readable; same parchment and serif system."
+  }
+]

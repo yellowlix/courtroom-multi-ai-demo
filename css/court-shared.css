@@ -8,6 +8,8 @@
   --ink: #26170f;
   --muted: #6c5446;
   --accent: #8f2323;
+  /* 顶栏双态激活态渐变上沿，略深于 --accent */
+  --accent-deep: #6b1a1a;
   --gold: #a78342;
   --gold-border-soft: rgba(167, 131, 66, 0.2);
   --gold-bg-soft: rgba(167, 131, 66, 0.08);
@@ -126,4 +128,17 @@ body::before {
 .surface-switch button.is-active:disabled {
   opacity: 1;
   cursor: default;
+}
+
+/* SPA 内 iframe 嵌入 /legacy/courtroom、/legacy/review 时隐藏内嵌页自带侧栏 */
+html.court-legacy-embed #appRail {
+  display: none !important;
+}
+
+html.court-legacy-embed #appShell {
+  min-height: 100vh;
+}
+
+html.court-legacy-embed #appShell > .flex-1 {
+  min-width: 100%;
 }

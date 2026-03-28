@@ -1,0 +1,22 @@
+{
+  "projectId": "7d70a532-bc65-4d13-8519-72ce54221063",
+  "projectUrl": "https://app.superdesign.dev/teams/13e0b75a-f05b-4370-9daa-40ceddfbc7b4/projects/7d70a532-bc65-4d13-8519-72ce54221063",
+  "drafts": [
+    { "route": "/consult", "title": "法律咨询 /consult + 应用壳", "draftId": "de4f4e9d-d17b-4a83-85c1-40d87494b20e", "previewUrl": "https://p.superdesign.dev/draft/de4f4e9d-d17b-4a83-85c1-40d87494b20e" },
+    { "route": "/drafts", "title": "整理稿库", "draftId": "ebf5d639-a897-4f46-8269-828957908ddf", "previewUrl": "https://p.superdesign.dev/draft/ebf5d639-a897-4f46-8269-828957908ddf" },
+    { "route": "/drafts/:id", "title": "整理稿编辑", "draftId": "070339d4-41f6-4fa2-a59d-7f5bae1daad4", "previewUrl": "https://p.superdesign.dev/draft/070339d4-41f6-4fa2-a59d-7f5bae1daad4" },
+    { "route": "/matters?tab=drafts", "title": "我的纠纷 整理稿Tab", "draftId": "f39133b1-59e9-4487-af72-fdbd18dc9929", "previewUrl": "https://p.superdesign.dev/draft/f39133b1-59e9-4487-af72-fdbd18dc9929" },
+    { "route": "/matters?tab=cases&caseId=", "title": "我的纠纷 案件详情", "draftId": "c8ca4342-e404-452d-adb0-f3cea91cc54c", "previewUrl": "https://p.superdesign.dev/draft/c8ca4342-e404-452d-adb0-f3cea91cc54c" },
+    { "route": "/cases/new", "title": "新建案件", "draftId": "fc1c065c-ff29-4bb4-96bd-ee4aa8289545", "previewUrl": "https://p.superdesign.dev/draft/fc1c065c-ff29-4bb4-96bd-ee4aa8289545" },
+    { "route": "/courtroom", "title": "庭审大厅", "draftId": "3564f497-c714-4492-a219-0d257a38e1e0", "previewUrl": "https://p.superdesign.dev/draft/3564f497-c714-4492-a219-0d257a38e1e0" },
+    { "route": "/review", "title": "庭审归档", "draftId": "030a0360-7b3f-4763-ade9-b56be7f949a3", "previewUrl": "https://p.superdesign.dev/draft/030a0360-7b3f-4763-ade9-b56be7f949a3" },
+    { "route": "/prompt-context", "title": "上下文与 Prompt", "draftId": "e1ba1a7d-a62c-4b66-aeaf-7a07250d6533", "previewUrl": "https://p.superdesign.dev/draft/e1ba1a7d-a62c-4b66-aeaf-7a07250d6533" }
+  ],
+  "notes": "execute-flow-pages 在 Windows 上对 --pages JSON 传参易失败；已用 create-all-pages.ps1 分批 create-design-draft。锚点稿为 /consult。",
+  "styleAlignment": {
+    "specSection": ".superdesign/design-system.md（Superdesign 与页面实现对齐）",
+    "batchScript": ".superdesign/align-drafts-to-spec.ps1",
+    "cli": "iterate-design-draft --mode replace；context 含 design-system、theme、data-model、court-shared、app-rail、app-shell、settings、ascii-conventions；仅对齐侧栏/顶栏/整体风格，不增 MVP 外字段",
+    "lastAttempt": "Superdesign API 曾返回 502；可在服务恢复后重跑脚本。"
+  }
+}

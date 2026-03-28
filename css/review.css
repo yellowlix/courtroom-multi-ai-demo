@@ -1,4 +1,46 @@
 /* 庭审归档 /review 与战例库 /warcases（共用）。依赖 court-shared.css */
+
+/* Superdesign 归档稿：复盘印章 + 分节编号 */
+.review-verdict-stamp {
+  transform: rotate(-10deg);
+  border: 3px double var(--accent, #8f2323);
+  color: var(--accent, #8f2323);
+  text-transform: uppercase;
+  font-weight: 700;
+  padding: 0.5rem 1rem;
+  opacity: 0.88;
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.review-section-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.review-section-num {
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  line-height: 1;
+  font-style: italic;
+  color: var(--gold, #a78342);
+  opacity: 0.35;
+  user-select: none;
+}
+
+.review-section-title {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-style: italic;
+  border-bottom: 2px solid rgba(167, 131, 66, 0.35);
+  padding-bottom: 0.25rem;
+  color: var(--ink, #26170f);
+}
+
 .archive-item.active {
   border-color: rgba(143, 35, 35, 0.26);
   background: var(--paper-strong);

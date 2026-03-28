@@ -6,14 +6,15 @@ const OpenAI = require("openai");
 const PORT = Number(process.env.PORT || 3000);
 const MODEL_FALLBACK = process.env.LLM_MODEL || "doubao-seed-2-0-pro-260215";
 const PUBLIC_DIR = __dirname;
-const INDEX_PATH = path.join(PUBLIC_DIR, "index.html");
-const REVIEW_PATH = path.join(PUBLIC_DIR, "review.html");
-const WARCASES_PATH = path.join(PUBLIC_DIR, "warcases.html");
-const CASES_PATH = path.join(PUBLIC_DIR, "cases.html");
-const CASES_NEW_PATH = path.join(PUBLIC_DIR, "cases-new.html");
+const CLIENT_DIST = path.join(PUBLIC_DIR, "client", "dist");
+const SPA_INDEX_PATH = path.join(CLIENT_DIST, "index.html");
 const DATA_DIR = path.join(PUBLIC_DIR, "data");
 const REVIEW_ARCHIVE_FILE = path.join(DATA_DIR, "review-archive.json");
 const CASES_FILE = path.join(DATA_DIR, "cases.json");
+const BRIEF_DRAFTS_FILE = path.join(DATA_DIR, "brief-drafts.json");
+const CONSULT_SESSIONS_FILE = path.join(DATA_DIR, "consult-sessions.json");
+const CONTEXT_LIBRARY_FILE = path.join(DATA_DIR, "context-library.json");
+const PROMPT_PROFILE_FILE = path.join(DATA_DIR, "prompt-profile.json");
 
 const MIME_TYPES = {
   ".js": "application/javascript; charset=utf-8",
@@ -228,6 +229,145 @@ function writeCasesToDisk(items) {
   fs.renameSync(tmpPath, CASES_FILE);
 }
 
+function readBriefDraftsFromDisk() {
+  ensureDataDir();
+  if (!fs.existsSync(BRIEF_DRAFTS_FILE)) {
+    return { version: 1, items: [] };
+  }
+  try {
+    const raw = fs.readFileSync(BRIEF_DRAFTS_FILE, "utf8");
+    const data = JSON.parse(raw);
+    const items = Array.isArray(data?.items) ? data.items : [];
+    return { version: 1, items };
+  } catch {
+    return { version: 1, items: [] };
+  }
+}
+
+function writeBriefDraftsToDisk(items) {
+  ensureDataDir();
+  const tmpPath = `${BRIEF_DRAFTS_FILE}.tmp`;
+  const payload = JSON.stringify({ version: 1, items: Array.isArray(items) ? items : [] }, null, 2);
+  fs.writeFileSync(tmpPath, payload, "utf8");
+  fs.renameSync(tmpPath, BRIEF_DRAFTS_FILE);
+}
+
+function readConsultSessionsFromDisk() {
+  ensureDataDir();
+  if (!fs.existsSync(CONSULT_SESSIONS_FILE)) {
+    return { version: 1, items: [] };
+  }
+  try {
+    const raw = fs.readFileSync(CONSULT_SESSIONS_FILE, "utf8");
+    const data = JSON.parse(raw);
+    const items = Array.isArray(data?.items) ? data.items : [];
+    return { version: 1, items };
+  } catch {
+    return { version: 1, items: [] };
+  }
+}
+
+function writeConsultSessionsToDisk(items) {
+  ensureDataDir();
+  const tmpPath = `${CONSULT_SESSIONS_FILE}.tmp`;
+  const payload = JSON.stringify({ version: 1, items: Array.isArray(items) ? items : [] }, null, 2);
+  fs.writeFileSync(tmpPath, payload, "utf8");
+  fs.renameSync(tmpPath, CONSULT_SESSIONS_FILE);
+}
+
+function readContextLibraryFromDisk() {
+  ensureDataDir();
+  if (!fs.existsSync(CONTEXT_LIBRARY_FILE)) {
+    return { version: 1, items: [], pending: [], injectMaxChars: 8000 };
+  }
+  try {
+    const raw = fs.readFileSync(CONTEXT_LIBRARY_FILE, "utf8");
+    const data = JSON.parse(raw);
+    return {
+      version: 1,
+      items: Array.isArray(data?.items) ? data.items : [],
+      pending: Array.isArray(data?.pending) ? data.pending : [],
+      injectMaxChars: typeof data?.injectMaxChars === "number" ? data.injectMaxChars : 8000
+    };
+  } catch {
+    return { version: 1, items: [], pending: [], injectMaxChars: 8000 };
+  }
+}
+
+function writeContextLibraryToDisk(doc) {
+  ensureDataDir();
+  const tmpPath = `${CONTEXT_LIBRARY_FILE}.tmp`;
+  const payload = JSON.stringify(
+    {
+      version: 1,
+      items: Array.isArray(doc.items) ? doc.items : [],
+      pending: Array.isArray(doc.pending) ? doc.pending : [],
+      injectMaxChars: typeof doc.injectMaxChars === "number" ? doc.injectMaxChars : 8000
+    },
+    null,
+    2
+  );
+  fs.writeFileSync(tmpPath, payload, "utf8");
+  fs.renameSync(tmpPath, CONTEXT_LIBRARY_FILE);
+}
+
+function readPromptProfileFromDisk() {
+  ensureDataDir();
+  if (!fs.existsSync(PROMPT_PROFILE_FILE)) {
+    return {
+      version: 1,
+      base: "",
+      modes: { consult: "", plaintiff: "", defendant: "", judge: "" },
+      meta: {}
+    };
+  }
+  try {
+    const raw = fs.readFileSync(PROMPT_PROFILE_FILE, "utf8");
+    const data = JSON.parse(raw);
+    const modes = data?.modes && typeof data.modes === "object" ? data.modes : {};
+    return {
+      version: 1,
+      base: String(data?.base || ""),
+      modes: {
+        consult: String(modes.consult || ""),
+        plaintiff: String(modes.plaintiff || ""),
+        defendant: String(modes.defendant || ""),
+        judge: String(modes.judge || "")
+      },
+      meta: data?.meta && typeof data.meta === "object" ? data.meta : {}
+    };
+  } catch {
+    return {
+      version: 1,
+      base: "",
+      modes: { consult: "", plaintiff: "", defendant: "", judge: "" },
+      meta: {}
+    };
+  }
+}
+
+function writePromptProfileToDisk(doc) {
+  ensureDataDir();
+  const tmpPath = `${PROMPT_PROFILE_FILE}.tmp`;
+  const payload = JSON.stringify(
+    {
+      version: 1,
+      base: String(doc.base || ""),
+      modes: {
+        consult: String(doc.modes?.consult || ""),
+        plaintiff: String(doc.modes?.plaintiff || ""),
+        defendant: String(doc.modes?.defendant || ""),
+        judge: String(doc.modes?.judge || "")
+      },
+      meta: doc.meta && typeof doc.meta === "object" ? doc.meta : {}
+    },
+    null,
+    2
+  );
+  fs.writeFileSync(tmpPath, payload, "utf8");
+  fs.renameSync(tmpPath, PROMPT_PROFILE_FILE);
+}
+
 /** 将新建案件表单字段拼成送交庭审的案情全文（与 MVP 文档一致）。 */
 function compileCaseNarrative(body) {
   const direct = String(body.caseText || "").trim();
@@ -263,29 +403,52 @@ function handleGetCases(request, response) {
 function handlePostCases(request, response) {
   readRequestBody(request)
     .then((body) => {
-      const caseText = compileCaseNarrative(body);
+      const briefId = String(body.briefId || "").trim();
+      let mergedBody = body;
+      if (briefId) {
+        const { items: briefItems } = readBriefDraftsFromDisk();
+        const brief = briefItems.find((x) => x && x.id === briefId);
+        if (!brief) {
+          sendJson(response, 404, { error: "Brief draft not found." });
+          return;
+        }
+        mergedBody = {
+          title: String(body.title || "").trim() || brief.title || "未命名案件",
+          caseType: String(body.caseType || "").trim() || brief.caseType || "劳动仲裁",
+          summary: brief.summary,
+          plaintiffClaim: brief.plaintiffClaim,
+          defendantDirection: brief.defendantDirection,
+          evidenceNotes: brief.evidenceNotes,
+          caseText: brief.caseText,
+          briefId
+        };
+      }
+      const caseText = compileCaseNarrative(mergedBody);
       if (!caseText) {
         sendJson(response, 400, { error: "请填写案情：可直接提供全文 caseText，或至少填写摘要/诉请/答辩/证据中一项。" });
         return;
       }
       const title =
-        String(body.title || "").trim() ||
-        caseText.split(/\r?\n/)[0].slice(0, 48) ||
+        String(mergedBody.title || "").trim() ||
+        (caseText ? caseText.split(/\r?\n/)[0].slice(0, 48) : "") ||
         "未命名案件";
-      const caseType = String(body.caseType || "").trim() || "民事争议";
+      const caseType = String(mergedBody.caseType || "").trim() || "劳动仲裁";
       const id = `case_${Date.now()}_${Math.random().toString(16).slice(2, 10)}`;
       const createdAt = new Date().toISOString();
       const record = {
         id,
         title,
         caseType,
-        summary: String(body.summary || "").trim(),
-        plaintiffClaim: String(body.plaintiffClaim || "").trim(),
-        defendantDirection: String(body.defendantDirection || "").trim(),
-        evidenceNotes: String(body.evidenceNotes || "").trim(),
+        summary: String(mergedBody.summary || "").trim(),
+        plaintiffClaim: String(mergedBody.plaintiffClaim || "").trim(),
+        defendantDirection: String(mergedBody.defendantDirection || "").trim(),
+        evidenceNotes: String(mergedBody.evidenceNotes || "").trim(),
         caseText,
         createdAt
       };
+      if (briefId) {
+        record.briefId = briefId;
+      }
       const current = readCasesFromDisk();
       const merged = [record, ...current.items.filter((x) => x && x.id !== id)].slice(0, 200);
       writeCasesToDisk(merged);
@@ -330,72 +493,608 @@ async function handlePostReviews(request, response) {
   sendJson(response, 400, { error: "Expected { items: [...] } or { item: { id, ... } }." });
 }
 
-function serveIndex(response, method = "GET") {
-  if (method === "HEAD") {
-    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    response.end();
-    return;
-  }
-  fs.readFile(INDEX_PATH, (error, buffer) => {
-    if (error) {
-      sendJson(response, 500, { error: "Unable to read index.html." });
+const CONSULT_SYSTEM_PROMPT = [
+  "你是面向中国劳动仲裁与劳动争议的法律咨询助手。",
+  "回答须使用清晰、专业的中文；不得编造事实；提示用户正式争议需以书面证据与程序为准。",
+  "本对话为教育性参考，不构成正式法律意见或律师代理。"
+].join("");
+
+function handleGetBriefDrafts(request, response) {
+  const requestUrl = new URL(request.url, `http://${request.headers.host}`);
+  const id = requestUrl.searchParams.get("id");
+  const { items } = readBriefDraftsFromDisk();
+  if (id) {
+    const item = items.find((x) => x && x.id === id);
+    if (!item) {
+      sendJson(response, 404, { error: "Brief draft not found." });
       return;
     }
+    sendJson(response, 200, { item });
+    return;
+  }
+  const sorted = [...items].sort(
+    (a, b) =>
+      new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0)
+  );
+  sendJson(response, 200, { items: sorted });
+}
 
-    response.writeHead(200, {
-      "Content-Type": "text/html; charset=utf-8"
+function handlePostBriefDraft(request, response) {
+  readRequestBody(request)
+    .then((body) => {
+      const id = `brief_${Date.now()}_${Math.random().toString(16).slice(2, 10)}`;
+      const now = new Date().toISOString();
+      const item = {
+        id,
+        consultSessionId: body.consultSessionId ? String(body.consultSessionId).trim() : "",
+        caseId: body.caseId ? String(body.caseId).trim() : "",
+        title: String(body.title || "").trim() || "未命名整理稿",
+        summary: String(body.summary || "").trim(),
+        plaintiffClaim: String(body.plaintiffClaim || "").trim(),
+        defendantDirection: String(body.defendantDirection || "").trim(),
+        evidenceNotes: String(body.evidenceNotes || "").trim(),
+        caseText: String(body.caseText || "").trim(),
+        createdAt: now,
+        updatedAt: now
+      };
+      const current = readBriefDraftsFromDisk();
+      const merged = [item, ...current.items.filter((x) => x && x.id !== id)].slice(0, 200);
+      writeBriefDraftsToDisk(merged);
+      sendJson(response, 201, { ok: true, item });
+    })
+    .catch(() => {
+      sendJson(response, 400, { error: "Invalid JSON body." });
     });
-    response.end(buffer);
-  });
 }
 
-function serveReview(response, method = "GET") {
-  if (method === "HEAD") {
-    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    response.end();
-    return;
-  }
-  fs.readFile(REVIEW_PATH, (error, buffer) => {
-    if (error) {
-      sendJson(response, 500, { error: "Unable to read review.html." });
-      return;
-    }
-
-    response.writeHead(200, {
-      "Content-Type": "text/html; charset=utf-8"
+function handlePutBriefDraft(request, response) {
+  readRequestBody(request)
+    .then((body) => {
+      const id = String(body.id || "").trim();
+      if (!id) {
+        sendJson(response, 400, { error: "id is required." });
+        return;
+      }
+      const current = readBriefDraftsFromDisk();
+      const idx = current.items.findIndex((x) => x && x.id === id);
+      if (idx === -1) {
+        sendJson(response, 404, { error: "Brief draft not found." });
+        return;
+      }
+      const prev = current.items[idx];
+      const now = new Date().toISOString();
+      const item = {
+        ...prev,
+        title: body.title !== undefined ? String(body.title).trim() : prev.title,
+        summary: body.summary !== undefined ? String(body.summary).trim() : prev.summary,
+        plaintiffClaim:
+          body.plaintiffClaim !== undefined ? String(body.plaintiffClaim).trim() : prev.plaintiffClaim,
+        defendantDirection:
+          body.defendantDirection !== undefined
+            ? String(body.defendantDirection).trim()
+            : prev.defendantDirection,
+        evidenceNotes:
+          body.evidenceNotes !== undefined ? String(body.evidenceNotes).trim() : prev.evidenceNotes,
+        caseText: body.caseText !== undefined ? String(body.caseText).trim() : prev.caseText,
+        consultSessionId:
+          body.consultSessionId !== undefined
+            ? String(body.consultSessionId).trim()
+            : prev.consultSessionId,
+        caseId: body.caseId !== undefined ? String(body.caseId).trim() : prev.caseId,
+        updatedAt: now
+      };
+      current.items[idx] = item;
+      writeBriefDraftsToDisk(current.items);
+      sendJson(response, 200, { ok: true, item });
+    })
+    .catch(() => {
+      sendJson(response, 400, { error: "Invalid JSON body." });
     });
-    response.end(buffer);
-  });
 }
 
-function serveWarcases(response, method = "GET") {
-  if (method === "HEAD") {
-    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    response.end();
+function handleDeleteBriefDraft(request, response) {
+  const requestUrl = new URL(request.url, `http://${request.headers.host}`);
+  const id = requestUrl.searchParams.get("id");
+  if (!id) {
+    sendJson(response, 400, { error: "id query required." });
     return;
   }
-  fs.readFile(WARCASES_PATH, (error, buffer) => {
-    if (error) {
-      sendJson(response, 500, { error: "Unable to read warcases.html." });
-      return;
-    }
+  const current = readBriefDraftsFromDisk();
+  const next = current.items.filter((x) => x && x.id !== id);
+  if (next.length === current.items.length) {
+    sendJson(response, 404, { error: "Brief draft not found." });
+    return;
+  }
+  writeBriefDraftsToDisk(next);
+  sendJson(response, 200, { ok: true });
+}
 
-    response.writeHead(200, {
-      "Content-Type": "text/html; charset=utf-8"
+function handleGetConsultSessions(request, response) {
+  const requestUrl = new URL(request.url, `http://${request.headers.host}`);
+  const id = requestUrl.searchParams.get("id");
+  if (!id) {
+    sendJson(response, 400, { error: "id query required." });
+    return;
+  }
+  const { items } = readConsultSessionsFromDisk();
+  const item = items.find((x) => x && x.id === id);
+  if (!item) {
+    sendJson(response, 404, { error: "Consult session not found." });
+    return;
+  }
+  sendJson(response, 200, { item });
+}
+
+function handlePostConsultSessionCreate(request, response) {
+  readRequestBody(request)
+    .then((body) => {
+      if (body.action !== "create") {
+        sendJson(response, 400, { error: 'Expected { action: "create" }.' });
+        return;
+      }
+      const id = `consult_${Date.now()}_${Math.random().toString(16).slice(2, 10)}`;
+      const now = new Date().toISOString();
+      const item = {
+        id,
+        messages: [],
+        briefId: "",
+        createdAt: now,
+        updatedAt: now
+      };
+      const current = readConsultSessionsFromDisk();
+      current.items.push(item);
+      writeConsultSessionsToDisk(current.items);
+      sendJson(response, 201, { ok: true, item });
+    })
+    .catch(() => {
+      sendJson(response, 400, { error: "Invalid JSON body." });
     });
-    response.end(buffer);
-  });
 }
 
-function serveCasesPage(response, filePath, method = "GET") {
+async function streamConsultAssistant(client, model, apiMessages, onChunk) {
+  const stream = await client.chat.completions.create({
+    model,
+    temperature: 0.5,
+    stream: true,
+    messages: apiMessages
+  });
+  let content = "";
+  for await (const chunk of stream) {
+    const delta = chunk.choices?.[0]?.delta;
+    const piece = typeof delta?.content === "string" ? delta.content : "";
+    if (!piece) continue;
+    content += piece;
+    onChunk(piece);
+  }
+  const finalContent = content.trim();
+  if (!finalContent) {
+    throw new Error("Assistant returned no content.");
+  }
+  return finalContent;
+}
+
+async function handleConsultStream(request, response) {
+  if (!resolvedApiKey) {
+    sendJson(response, 503, {
+      error: "Missing API key. Configure LLM_API_KEY in env or .env."
+    });
+    return;
+  }
+  let payload;
+  try {
+    payload = await readRequestBody(request);
+  } catch {
+    sendJson(response, 400, { error: "Invalid JSON body." });
+    return;
+  }
+  const userMessage = String(payload.userMessage || "").trim();
+  if (!userMessage) {
+    sendJson(response, 400, { error: "userMessage is required." });
+    return;
+  }
+  const model = String(payload.model || MODEL_FALLBACK).trim() || MODEL_FALLBACK;
+  let sessionId = String(payload.sessionId || "").trim();
+  const store = readConsultSessionsFromDisk();
+  let session = sessionId ? store.items.find((s) => s && s.id === sessionId) : null;
+  if (!session) {
+    sessionId = `consult_${Date.now()}_${Math.random().toString(16).slice(2, 10)}`;
+    const now = new Date().toISOString();
+    session = {
+      id: sessionId,
+      messages: [],
+      briefId: "",
+      createdAt: now,
+      updatedAt: now
+    };
+    store.items.push(session);
+  }
+  const msgTime = new Date().toISOString();
+  session.messages.push({ role: "user", content: userMessage, createdAt: msgTime });
+  session.updatedAt = msgTime;
+  writeConsultSessionsToDisk(store.items);
+
+  const apiMessages = [
+    { role: "system", content: CONSULT_SYSTEM_PROMPT },
+    ...session.messages.map((m) => ({
+      role: m.role === "user" ? "user" : "assistant",
+      content: m.content
+    }))
+  ];
+
+  response.writeHead(200, {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-cache, no-transform",
+    Connection: "keep-alive"
+  });
+  writeSseEvent(response, "session", { sessionId });
+
+  const client = createOpenAIClient();
+  try {
+    let assistantText = "";
+    assistantText = await streamConsultAssistant(client, model, apiMessages, (piece) => {
+      writeSseEvent(response, "assistant-delta", { chunk: piece });
+    });
+    writeSseEvent(response, "assistant-done", { content: assistantText });
+    const st = readConsultSessionsFromDisk();
+    const sess = st.items.find((s) => s && s.id === sessionId);
+    if (sess) {
+      sess.messages.push({
+        role: "assistant",
+        content: assistantText,
+        createdAt: new Date().toISOString()
+      });
+      sess.updatedAt = new Date().toISOString();
+      writeConsultSessionsToDisk(st.items);
+    }
+    const st2 = readConsultSessionsFromDisk();
+    const sessDone = st2.items.find((s) => s && s.id === sessionId);
+    writeSseEvent(response, "complete", {
+      sessionId,
+      messageCount: sessDone ? sessDone.messages.length : 0
+    });
+  } catch (error) {
+    console.error(error);
+    writeSseEvent(response, "error", { error: error.message || String(error) });
+  } finally {
+    response.end();
+  }
+}
+
+async function runBriefFromConsultLlm(transcript) {
+  const client = createOpenAIClient();
+  const model = MODEL_FALLBACK;
+  const systemPrompt = [
+    "你是劳动仲裁卷宗整理助手。只输出一个 JSON 对象，不要 markdown 围栏。",
+    "字段：title, summary, plaintiffClaim, defendantDirection, evidenceNotes（均为字符串，可为空）。",
+    "根据对话整理出可填入案件/整理稿表单的文本。"
+  ].join("\n");
+  const userPrompt = `咨询对话：\n${transcript.slice(0, 24000)}`;
+  let content = "";
+  try {
+    const res = await client.chat.completions.create({
+      model,
+      temperature: 0.3,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt }
+      ],
+      response_format: { type: "json_object" }
+    });
+    content = res.choices?.[0]?.message?.content?.trim() || "";
+  } catch {
+    const res = await client.chat.completions.create({
+      model,
+      temperature: 0.3,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt }
+      ]
+    });
+    content = res.choices?.[0]?.message?.content?.trim() || "";
+  }
+  if (!content) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    const m = content.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    parsed = JSON.parse(m[0]);
+  }
+  return {
+    title: String(parsed.title || "").trim(),
+    summary: String(parsed.summary || "").trim(),
+    plaintiffClaim: String(parsed.plaintiffClaim || "").trim(),
+    defendantDirection: String(parsed.defendantDirection || "").trim(),
+    evidenceNotes: String(parsed.evidenceNotes || "").trim()
+  };
+}
+
+async function handlePostBriefDraftFromConsult(request, response) {
+  if (!resolvedApiKey) {
+    sendJson(response, 503, {
+      error: "Missing API key. Configure LLM_API_KEY in env or .env."
+    });
+    return;
+  }
+  let body;
+  try {
+    body = await readRequestBody(request);
+  } catch {
+    sendJson(response, 400, { error: "Invalid JSON body." });
+    return;
+  }
+  const consultSessionId = String(body.consultSessionId || "").trim();
+  if (!consultSessionId) {
+    sendJson(response, 400, { error: "consultSessionId is required." });
+    return;
+  }
+  const { items: sessions } = readConsultSessionsFromDisk();
+  const session = sessions.find((s) => s && s.id === consultSessionId);
+  if (!session) {
+    sendJson(response, 404, { error: "Consult session not found." });
+    return;
+  }
+  const transcript = session.messages
+    .map((m) => `${m.role}: ${m.content}`)
+    .join("\n\n");
+  if (!transcript.trim()) {
+    sendJson(response, 400, { error: "Session has no messages." });
+    return;
+  }
+  let fields;
+  try {
+    fields = await runBriefFromConsultLlm(transcript);
+  } catch (e) {
+    console.error(e);
+    sendJson(response, 500, { error: `LLM failed: ${e.message}` });
+    return;
+  }
+  if (!fields) {
+    sendJson(response, 500, { error: "Could not parse brief fields from model." });
+    return;
+  }
+  const now = new Date().toISOString();
+  const briefId = `brief_${Date.now()}_${Math.random().toString(16).slice(2, 10)}`;
+  const item = {
+    id: briefId,
+    consultSessionId,
+    caseId: "",
+    title: fields.title || "咨询整理稿",
+    summary: fields.summary,
+    plaintiffClaim: fields.plaintiffClaim,
+    defendantDirection: fields.defendantDirection,
+    evidenceNotes: fields.evidenceNotes,
+    caseText: "",
+    createdAt: now,
+    updatedAt: now
+  };
+  const drafts = readBriefDraftsFromDisk();
+  drafts.items = [item, ...drafts.items.filter((x) => x && x.id !== briefId)].slice(0, 200);
+  writeBriefDraftsToDisk(drafts.items);
+  const st = readConsultSessionsFromDisk();
+  const sess = st.items.find((s) => s && s.id === consultSessionId);
+  if (sess) {
+    sess.briefId = briefId;
+    sess.updatedAt = now;
+    writeConsultSessionsToDisk(st.items);
+  }
+  sendJson(response, 201, { ok: true, item });
+}
+
+function pickReviewField(item, field) {
+  switch (field) {
+    case "excerpt":
+      return String(item.excerpt || "").trim();
+    case "judgeReason":
+      return String(item.judgeReason || "").trim();
+    case "issueDigest":
+      return Array.isArray(item.issueDigest)
+        ? item.issueDigest.map((x) => String(x).trim()).filter(Boolean).join("\n")
+        : String(item.issueDigest || "").trim();
+    case "evidenceDigest":
+      return Array.isArray(item.evidenceDigest)
+        ? item.evidenceDigest.map((x) => String(x).trim()).filter(Boolean).join("\n")
+        : String(item.evidenceDigest || "").trim();
+    default:
+      return "";
+  }
+}
+
+function handleGetContextLibrary(_request, response) {
+  const doc = readContextLibraryFromDisk();
+  sendJson(response, 200, doc);
+}
+
+function handlePutContextLibrary(request, response) {
+  readRequestBody(request)
+    .then((body) => {
+      const items = Array.isArray(body.items) ? body.items.slice(0, 200) : [];
+      const pending = Array.isArray(body.pending) ? body.pending.slice(0, 50) : [];
+      const injectMaxChars =
+        typeof body.injectMaxChars === "number" && body.injectMaxChars > 0
+          ? Math.min(body.injectMaxChars, 100000)
+          : 8000;
+      writeContextLibraryToDisk({ items, pending, injectMaxChars });
+      sendJson(response, 200, { ok: true });
+    })
+    .catch(() => {
+      sendJson(response, 400, { error: "Invalid JSON body." });
+    });
+}
+
+function handleGetPromptProfile(_request, response) {
+  sendJson(response, 200, readPromptProfileFromDisk());
+}
+
+function handlePutPromptProfile(request, response) {
+  readRequestBody(request)
+    .then((body) => {
+      const doc = readPromptProfileFromDisk();
+      if (body.base !== undefined) doc.base = String(body.base);
+      if (body.modes && typeof body.modes === "object") {
+        for (const k of ["consult", "plaintiff", "defendant", "judge"]) {
+          if (body.modes[k] !== undefined) doc.modes[k] = String(body.modes[k]);
+        }
+      }
+      if (body.meta && typeof body.meta === "object") {
+        doc.meta = { ...doc.meta, ...body.meta };
+      }
+      writePromptProfileToDisk(doc);
+      sendJson(response, 200, { ok: true, item: readPromptProfileFromDisk() });
+    })
+    .catch(() => {
+      sendJson(response, 400, { error: "Invalid JSON body." });
+    });
+}
+
+async function handlePostExtractFromReview(request, response) {
+  let body;
+  try {
+    body = await readRequestBody(request);
+  } catch {
+    sendJson(response, 400, { error: "Invalid JSON body." });
+    return;
+  }
+  const reviewId = String(body.reviewId || "").trim();
+  const field = String(body.field || "").trim();
+  const allowed = ["excerpt", "judgeReason", "issueDigest", "evidenceDigest"];
+  if (!reviewId || !allowed.includes(field)) {
+    sendJson(response, 400, { error: "reviewId and valid field required." });
+    return;
+  }
+  const { items: reviews } = readReviewArchiveFromDisk();
+  const rev = reviews.find((x) => x && x.id === reviewId);
+  if (!rev) {
+    sendJson(response, 404, { error: "Review item not found." });
+    return;
+  }
+  const text = pickReviewField(rev, field);
+  if (!text) {
+    sendJson(response, 400, { error: "Selected field is empty for this review." });
+    return;
+  }
+  const doc = readContextLibraryFromDisk();
+  const pendingId = `pend_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
+  const kind = body.kind === "prompt" ? "prompt" : "context";
+  doc.pending.push({
+    id: pendingId,
+    kind,
+    sourceReviewId: reviewId,
+    field,
+    previewText: text.slice(0, 4000),
+    payload: {
+      title: String(rev.title || "自归档抽取").slice(0, 200),
+      body: text.slice(0, 8000)
+    },
+    createdAt: new Date().toISOString()
+  });
+  writeContextLibraryToDisk(doc);
+  sendJson(response, 201, { ok: true, pending: doc.pending[doc.pending.length - 1] });
+}
+
+async function handlePostPendingMerge(request, response) {
+  let body;
+  try {
+    body = await readRequestBody(request);
+  } catch {
+    sendJson(response, 400, { error: "Invalid JSON body." });
+    return;
+  }
+  const pendingId = String(body.pendingId || "").trim();
+  const target = String(body.target || "").trim();
+  if (!pendingId || (target !== "card" && target !== "prompt")) {
+    sendJson(response, 400, { error: "pendingId and target (card|prompt) required." });
+    return;
+  }
+  const doc = readContextLibraryFromDisk();
+  const idx = doc.pending.findIndex((p) => p && p.id === pendingId);
+  if (idx === -1) {
+    sendJson(response, 404, { error: "Pending item not found." });
+    return;
+  }
+  const pend = doc.pending[idx];
+  doc.pending.splice(idx, 1);
+  if (target === "card") {
+    const { items: revItems } = readReviewArchiveFromDisk();
+    const rev = revItems.find((r) => r && r.id === pend.sourceReviewId);
+    const cardId = `ctx_${Date.now()}_${Math.random().toString(16).slice(2, 10)}`;
+    const now = new Date().toISOString();
+    const p = pend.payload || {};
+    doc.items.push({
+      id: cardId,
+      title: String(p.title || "卡片").slice(0, 200),
+      body: String(p.body || pend.previewText || "").slice(0, 12000),
+      enabled: true,
+      sortOrder: doc.items.length,
+      sourceCaseId: rev?.caseId ? String(rev.caseId) : "",
+      sourceRunId: rev?.runId ? String(rev.runId) : "",
+      createdAt: now,
+      updatedAt: now
+    });
+  } else {
+    const prof = readPromptProfileFromDisk();
+    const append = String(pend.previewText || pend.payload?.body || "").trim();
+    prof.modes.consult = [prof.modes.consult, append].filter(Boolean).join("\n\n---\n\n");
+    prof.meta.lastMergedFromPending = pendingId;
+    prof.meta.lastSavedAt = new Date().toISOString();
+    writePromptProfileToDisk(prof);
+  }
+  writeContextLibraryToDisk(doc);
+  sendJson(response, 200, { ok: true });
+}
+
+function handleDeletePending(request, response) {
+  const requestUrl = new URL(request.url, `http://${request.headers.host}`);
+  const id = requestUrl.searchParams.get("id");
+  if (!id) {
+    sendJson(response, 400, { error: "id query required." });
+    return;
+  }
+  const doc = readContextLibraryFromDisk();
+  const before = doc.pending.length;
+  doc.pending = doc.pending.filter((p) => p && p.id !== id);
+  if (doc.pending.length === before) {
+    sendJson(response, 404, { error: "Pending item not found." });
+    return;
+  }
+  writeContextLibraryToDisk(doc);
+  sendJson(response, 200, { ok: true });
+}
+
+/** Vite SPA 路由（与 client/src/router.tsx 一致） */
+function isSpaRoute(pathname) {
+  if (
+    pathname === "/consult" ||
+    pathname === "/matters" ||
+    pathname === "/cases/new" ||
+    pathname === "/prompt-context" ||
+    pathname === "/settings" ||
+    pathname === "/courtroom" ||
+    pathname === "/review"
+  ) {
+    return true;
+  }
+  if (pathname === "/drafts" || pathname.startsWith("/drafts/")) {
+    return true;
+  }
+  return false;
+}
+
+function serveSpaIndex(response, method = "GET") {
   if (method === "HEAD") {
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     response.end();
     return;
   }
-  fs.readFile(filePath, (error, buffer) => {
+  fs.readFile(SPA_INDEX_PATH, (error, buffer) => {
     if (error) {
-      sendJson(response, 500, { error: "Unable to read cases page." });
+      const isMissing = error.code === "ENOENT";
+      sendJson(response, 503, {
+        error: isMissing
+          ? "SPA not built. Run npm run build in client/ (or npm run build:client from repo root)."
+          : `Unable to read SPA index (${error.code || error.message}).`
+      });
       return;
     }
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -403,7 +1102,47 @@ function serveCasesPage(response, filePath, method = "GET") {
   });
 }
 
-function serveStaticFile(requestPath, response, method = "GET") {
+/** 构建产物：/assets/*、/favicon.svg 等 */
+function serveClientDistAsset(pathname, response, method = "GET") {
+  if (!pathname.startsWith("/assets/") && pathname !== "/favicon.svg") {
+    return false;
+  }
+  const rel = pathname.slice(1).replace(/\\/g, "/");
+  if (!rel || rel.includes("..")) {
+    return false;
+  }
+  const filePath = path.join(CLIENT_DIST, rel);
+  if (!filePath.startsWith(CLIENT_DIST)) {
+    return false;
+  }
+  fs.stat(filePath, (statError, stats) => {
+    if (statError || !stats.isFile()) {
+      sendJson(response, 404, { error: "Resource not found." });
+      return;
+    }
+    const extension = path.extname(filePath).toLowerCase();
+    const contentType = MIME_TYPES[extension] || "application/octet-stream";
+    fs.readFile(filePath, (readError, buffer) => {
+      if (readError) {
+        sendJson(response, 500, { error: "Unable to read SPA asset." });
+        return;
+      }
+      const headers = {
+        "Content-Type": contentType,
+        "Content-Length": buffer.length
+      };
+      response.writeHead(200, headers);
+      if (method === "HEAD") {
+        response.end();
+      } else {
+        response.end(buffer);
+      }
+    });
+  });
+  return true;
+}
+
+function serveStaticFile(requestPath, response, method = "GET", request = null) {
   const normalizedPath = path.normalize(requestPath).replace(/^(\.\.[/\\])+/, "");
   const pathSlash = normalizedPath.replace(/\\/g, "/");
   const filePath = path.join(PUBLIC_DIR, normalizedPath);
@@ -415,13 +1154,15 @@ function serveStaticFile(requestPath, response, method = "GET") {
 
   fs.stat(filePath, (statError, stats) => {
     if (statError || !stats.isFile()) {
-      // 无扩展名路径：/cases、/cases/new 落到静态层时仍返回对应 HTML（避免仅因未重启而 404）
       if (pathSlash === "cases") {
-        serveCasesPage(response, CASES_PATH, method);
-        return;
-      }
-      if (pathSlash === "cases/new") {
-        serveCasesPage(response, CASES_NEW_PATH, method);
+        if (request) {
+          const u = new URL(request.url, `http://${request.headers.host}`);
+          u.pathname = "/matters";
+          if (!u.searchParams.has("tab")) u.searchParams.set("tab", "cases");
+          redirect(response, `${u.pathname}${u.search}`);
+        } else {
+          redirect(response, "/matters?tab=cases");
+        }
         return;
       }
       sendJson(response, 404, { error: "Resource not found." });
@@ -881,32 +1622,64 @@ const server = http.createServer(async (request, response) => {
   const getOrHead = m === "GET" || m === "HEAD";
 
   if (getOrHead && pathname === "/") {
-    redirect(response, "/courtroom");
+    redirect(response, "/consult");
     return;
   }
 
-  if (getOrHead && pathname === "/courtroom") {
-    serveIndex(response, m);
-    return;
-  }
-
-  if (getOrHead && pathname === "/review") {
-    serveReview(response, m);
-    return;
+  /** 旧书签 /legacy/* → SPA */
+  if (getOrHead && pathname.startsWith("/legacy/")) {
+    const rest = pathname.slice("/legacy".length);
+    if (rest === "/courtroom" || rest === "/review") {
+      redirect(response, `${rest}${requestUrl.search}`);
+      return;
+    }
+    if (rest === "/warcases") {
+      redirect(response, `/review${requestUrl.search}`);
+      return;
+    }
   }
 
   if (getOrHead && pathname === "/warcases") {
-    serveWarcases(response, m);
+    const u = new URL(request.url, `http://${request.headers.host}`);
+    u.pathname = "/review";
+    redirect(response, `${u.pathname}${u.search}`);
     return;
+  }
+
+  if (getOrHead && pathname.startsWith("/cases/")) {
+    const remainder = pathname.slice("/cases/".length);
+    /* /cases/new 由 SPA 承载；其余单段视为 caseId 深链 */
+    if (remainder && remainder !== "new" && !remainder.includes("/")) {
+      redirect(
+        response,
+        `/matters?tab=cases&caseId=${encodeURIComponent(remainder)}`
+      );
+      return;
+    }
   }
 
   if (getOrHead && pathname === "/cases") {
-    serveCasesPage(response, CASES_PATH, m);
+    const u = new URL(request.url, `http://${request.headers.host}`);
+    u.pathname = "/matters";
+    if (!u.searchParams.has("tab")) {
+      u.searchParams.set("tab", "cases");
+    }
+    redirect(response, `${u.pathname}${u.search}`);
     return;
   }
 
-  if (getOrHead && pathname === "/cases/new") {
-    serveCasesPage(response, CASES_NEW_PATH, m);
+  if (getOrHead && serveClientDistAsset(pathname, response, m)) {
+    return;
+  }
+
+  /* 避免 /index.html、/client/dist/index.html 落到静态回退去读仓库根目录的 index.html */
+  if (getOrHead && (pathname === "/index.html" || pathname === "/client/dist/index.html")) {
+    serveSpaIndex(response, m);
+    return;
+  }
+
+  if (getOrHead && isSpaRoute(pathname)) {
+    serveSpaIndex(response, m);
     return;
   }
 
@@ -920,8 +1693,28 @@ const server = http.createServer(async (request, response) => {
     return;
   }
 
+  if (getOrHead && pathname === "/api/brief-drafts") {
+    handleGetBriefDrafts(request, response);
+    return;
+  }
+
+  if (getOrHead && pathname === "/api/consult-sessions") {
+    handleGetConsultSessions(request, response);
+    return;
+  }
+
+  if (getOrHead && pathname === "/api/context-library") {
+    handleGetContextLibrary(request, response);
+    return;
+  }
+
+  if (getOrHead && pathname === "/api/prompt-profile") {
+    handleGetPromptProfile(request, response);
+    return;
+  }
+
   if (getOrHead) {
-    serveStaticFile(decodeURIComponent(pathname.slice(1)), response, m);
+    serveStaticFile(decodeURIComponent(pathname.slice(1)), response, m, request);
     return;
   }
 
@@ -932,6 +1725,61 @@ const server = http.createServer(async (request, response) => {
 
   if (request.method === "POST" && pathname === "/api/cases") {
     handlePostCases(request, response);
+    return;
+  }
+
+  if (request.method === "POST" && pathname === "/api/consult/sessions") {
+    handlePostConsultSessionCreate(request, response);
+    return;
+  }
+
+  if (request.method === "POST" && pathname === "/api/consult/stream") {
+    await handleConsultStream(request, response);
+    return;
+  }
+
+  if (request.method === "POST" && pathname === "/api/brief-drafts/from-consult") {
+    await handlePostBriefDraftFromConsult(request, response);
+    return;
+  }
+
+  if (request.method === "POST" && pathname === "/api/brief-drafts") {
+    handlePostBriefDraft(request, response);
+    return;
+  }
+
+  if (request.method === "PUT" && pathname === "/api/brief-drafts") {
+    handlePutBriefDraft(request, response);
+    return;
+  }
+
+  if (request.method === "DELETE" && pathname === "/api/brief-drafts") {
+    handleDeleteBriefDraft(request, response);
+    return;
+  }
+
+  if (request.method === "PUT" && pathname === "/api/context-library") {
+    handlePutContextLibrary(request, response);
+    return;
+  }
+
+  if (request.method === "PUT" && pathname === "/api/prompt-profile") {
+    handlePutPromptProfile(request, response);
+    return;
+  }
+
+  if (request.method === "POST" && pathname === "/api/prompt-context/extract-from-review") {
+    await handlePostExtractFromReview(request, response);
+    return;
+  }
+
+  if (request.method === "POST" && pathname === "/api/prompt-context/pending/merge") {
+    await handlePostPendingMerge(request, response);
+    return;
+  }
+
+  if (request.method === "DELETE" && pathname === "/api/prompt-context/pending") {
+    handleDeletePending(request, response);
     return;
   }
 

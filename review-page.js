@@ -19,11 +19,21 @@
     archiveRailHint: document.getElementById("archiveRailHint"),
     archiveListLabel: document.getElementById("archiveListLabel"),
     archiveStats: document.getElementById("archiveStats"),
+    caseFilterHost: document.getElementById("caseFilterHost"),
     archiveList: document.getElementById("archiveList"),
     reviewDetail: document.getElementById("reviewDetail")
   };
 
   const PAGE_VARIANT = document.body.dataset.pageVariant === "warcases" ? "warcases" : "review";
+
+  function ctxHref(path) {
+    if (typeof window !== "undefined" && window.__LEGACY_EMBED) {
+      if (path.startsWith("/courtroom")) return "/legacy" + path;
+      if (path.startsWith("/review")) return "/legacy" + path;
+      if (path.startsWith("/warcases")) return "/legacy/warcases";
+    }
+    return path;
+  }
 
   const SHELL_REVIEW = {
     zh: {
@@ -74,7 +84,11 @@
       issueFallback: "当前归档还不足以生成更细的争点摘要。",
       evidenceFallback: "当前归档还不足以生成明确证据摘要。",
       reviewSourceStructured: "结构化复盘",
-      reviewSourceHeuristic: "启发式归纳"
+      reviewSourceHeuristic: "启发式归纳",
+      filterByCase: "按关联案件筛选",
+      allCases: "全部案件",
+      noRunsForCase: "该案件下暂无归档或战例：",
+      clearCaseFilter: "查看全部"
     },
     en: {
       htmlLang: "en",
@@ -124,7 +138,11 @@
       issueFallback: "This archive record is still too thin to derive a sharper issue digest.",
       evidenceFallback: "This archive record does not yet contain a clear evidence digest.",
       reviewSourceStructured: "Structured review",
-      reviewSourceHeuristic: "Heuristic digest"
+      reviewSourceHeuristic: "Heuristic digest",
+      filterByCase: "Filter by linked case",
+      allCases: "All cases",
+      noRunsForCase: "No archived runs for case:",
+      clearCaseFilter: "Show all"
     }
   };
 
@@ -365,8 +383,59 @@
     `;
   }
 
+  function renderCaseFilter(fullArchive, selectedCaseId) {
+    if (!refs.caseFilterHost) return;
+    const ids = [...new Set(fullArchive.map((i) => i.caseId).filter(Boolean))];
+    if (!ids.length) {
+      refs.caseFilterHost.innerHTML = "";
+      refs.caseFilterHost.classList.add("hidden");
+      return;
+    }
+    const s = shell();
+    const opts = [
+      `<option value="">${escapeHtml(s.allCases)}</option>`,
+      ...ids.map(
+        (id) =>
+          `<option value="${escapeHtml(id)}"${id === selectedCaseId ? " selected" : ""}>${escapeHtml(id)}</option>`
+      )
+    ].join("");
+    refs.caseFilterHost.innerHTML = `
+      <label class="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#6c5446]/62 mb-2">${escapeHtml(s.filterByCase)}</label>
+      <select id="caseIdFilterSelect" class="w-full rounded-2xl border border-[rgba(56,31,16,0.12)] bg-white/60 px-3 py-2 text-[12px] text-[#26170f] font-mono">${opts}</select>
+    `;
+    refs.caseFilterHost.classList.remove("hidden");
+    const sel = document.getElementById("caseIdFilterSelect");
+    if (sel) {
+      sel.addEventListener("change", () => {
+        const v = sel.value;
+        const url = new URL(window.location.href);
+        if (v) url.searchParams.set("caseId", v);
+        else url.searchParams.delete("caseId");
+        url.searchParams.delete("id");
+        window.location.href = `${url.pathname}${url.search}`;
+      });
+    }
+  }
+
+  function renderNoRunsForCase(caseId) {
+    const s = shell();
+    const base = PAGE_VARIANT === "warcases" ? "/warcases" : "/review";
+    refs.archiveList.innerHTML = "";
+    refs.headerConfigMeta.innerHTML = "";
+    refs.reviewDetail.innerHTML = `
+      <section class="parchment-card rounded-[34px] p-10 max-w-[720px] mx-auto text-center">
+        <p class="text-[15px] leading-8 text-[#6c5446] mb-6">${escapeHtml(s.noRunsForCase)} <span class="font-mono text-[#26170f]">${escapeHtml(caseId)}</span></p>
+        <a href="${ctxHref(base)}" class="inline-flex items-center justify-center px-6 py-3 rounded-full bg-[#8f2323] text-white text-[11px] font-bold tracking-[0.16em] uppercase hover:bg-[#7b1717] transition">${escapeHtml(s.clearCaseFilter)}</a>
+      </section>
+    `;
+  }
+
   function renderEmpty() {
     refs.archiveList.innerHTML = "";
+    if (refs.caseFilterHost) {
+      refs.caseFilterHost.innerHTML = "";
+      refs.caseFilterHost.classList.add("hidden");
+    }
     refs.headerConfigMeta.innerHTML = "";
     refs.reviewDetail.innerHTML = `
       <section class="parchment-card rounded-[34px] p-10 max-w-[720px] mx-auto text-center">
@@ -526,16 +595,27 @@
   }
 
   async function init() {
-    const archive = await loadArchiveRecords();
+    const fullArchive = await loadArchiveRecords();
+    const params = new URLSearchParams(window.location.search);
+    const caseIdFilter = params.get("caseId") || "";
+    const archive = caseIdFilter
+      ? fullArchive.filter((item) => item.caseId === caseIdFilter)
+      : fullArchive;
+
     renderShell(archive);
     renderStats(archive);
+    renderCaseFilter(fullArchive, caseIdFilter);
 
-    if (!archive.length) {
+    if (!fullArchive.length) {
       renderEmpty();
       return;
     }
 
-    const params = new URLSearchParams(window.location.search);
+    if (!archive.length) {
+      renderNoRunsForCase(caseIdFilter);
+      return;
+    }
+
     let selectedId = params.get("id") || archive[0].id;
     if (!archive.some((item) => item.id === selectedId)) {
       selectedId = archive[0].id;

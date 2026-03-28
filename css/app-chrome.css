@@ -1,0 +1,46 @@
+/**
+ * 全站顶栏统一（与 Superdesign / page-designs 对齐，令牌来自 court-shared.css）
+ */
+.app-header-bar {
+  background: rgba(255, 252, 247, 0.66);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(56, 31, 16, 0.1);
+  padding: 1.25rem 2rem;
+  box-sizing: border-box;
+}
+
+.app-header-bar--grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.app-header-bar--stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1rem;
+}
+
+@media (min-width: 768px) {
+  .app-header-bar--stack.app-header-bar--stack-md-row {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+.app-breadcrumb {
+  font-size: 12px;
+  color: var(--muted, #6c5446);
+  letter-spacing: 0.02em;
+  margin-bottom: 0.35rem;
+}
+
+.app-breadcrumb code {
+  font-size: 11px;
+  color: var(--accent, #8f2323);
+  font-family: ui-monospace, monospace;
+}

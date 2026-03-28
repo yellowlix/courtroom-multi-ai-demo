@@ -13,7 +13,7 @@
 
 ## 2. 全局壳（与 `app-shell.md` 一致）
 
-全站布局母版为 **左侧可折叠边栏（PRD 六模块 + 归档）** + **顶栏** + **主内容区**，见 **[app-shell.md](./app-shell.md)** 的 ASCII 与说明。
+全站布局母版为 **左侧可折叠边栏（业务模块 + 归档 + 底部设置）** + **顶栏** + **主内容区**，见 **[app-shell.md](./app-shell.md)** 的 ASCII、**侧栏展开/收起** 与 **样式对齐（`app-rail.css`）** 说明。
 
 各业务页线框 **不得** 再包含旧版「品牌 + 六链接顶栏」三行 ASCII；业务页从 **面包屑行**（`* 当前:`）或直接进入正文即可。
 
@@ -22,12 +22,13 @@
 - **面包屑行**：单独成行，格式：  
   `|  * 当前: <中文名>  `<path>`  ...padding... |`  
   其中 `*` 表示本页在信息架构中的位置；`path` 与 `README` 路径列一致。
-- **多页联调**：同一类页面（如案件中心列表/创建）共用不同 `* 当前:` 行，便于 diff。
+- **多页联调**：同一类页面（如「我的纠纷」下列表/新建）共用不同 `* 当前:` 行，便于 diff。
 
-## 4. 与现网实现的对应
+## 4. 与实现的对应（Vite SPA + 既有 HTML 并存）
 
-- 现网主导航在 **左侧边栏**：六模块中仅 **庭审大厅**（`/courtroom`）可用，余为「开发中」；**基础复盘**在「归档」区链至 `/review`。
-- 顶栏为 **品牌/配置 + 本页操作**，与六模块入口**不重复**。
+- **定稿**：侧栏含 **法律咨询 `/consult`、我的纠纷 `/matters`、庭审 `/courtroom`、上下文 `/prompt-context`**；**归档 `/review`** 单独区。
+- **迁移期**：`/courtroom`、`/review` 等可先保留静态 HTML；新页由 SPA 承载（见 [frontend-routing-styles.md](../frontend-routing-styles.md) §0）。
+- 顶栏为 **品牌/配置 + 本页操作**，与侧栏入口**不重复**。
 
 ## 5. 子模块线框
 
@@ -40,21 +41,26 @@
 
 ```
 +----------------------------------------------------------------------------+
+|  * 当前: 法律咨询  `/consult`                                                   |
+|  * 当前: 整理稿库  `/drafts`   /  `/drafts/:briefId`                             |
 |  * 当前: 庭审大厅  `/courtroom`                                                |
-|  * 当前: 基础复盘  `/review`                                                     |
-|  * 当前: 案件中心 > 列表  `/cases`                                                 |
-|  * 当前: 案件中心 > 新建  `/cases/new`                                             |
-|  * 当前: 案件中心 > 详情  `/cases/:id`                                             |
-|  * 当前: 进化 > 原告律师  `/evolution/plaintiff`                                   |
-|  * 当前: 进化 > 被告律师  `/evolution/defendant`                                   |
-|  * 当前: 进化 > Gene  `/evolution/genes`                                       |
-|  * 当前: 进化 > Capsule  `/evolution/capsules`                                 |
-|  * 当前: 进化 > 版本谱系  `/evolution/lineage`                                     |
-|  * 当前: 进化 > 训练任务  `/evolution/training`                                    |
-|  * 当前: 战例库 > 列表  `/warcases`                                               |
-|  * 当前: 战例库 > 详情  `/warcases/:id`                                           |
-|  * 当前: 竞技场 > 配置  `/arena`                                                  |
-|  * 当前: 竞技场 > 结果  `/arena/runs/:id`                                         |
+|  * 当前: 上下文与 Prompt  `/prompt-context`                                    |
+|  * 当前: 我的纠纷  `/matters`                                                   |
+|  * 当前: 我的纠纷 > 整理稿  `/matters?tab=drafts`                                |
+|  * 当前: 我的纠纷 > 案件  `/matters?tab=cases`                                   |
+|  * 当前: 我的纠纷 > 案件  `/matters?tab=cases&caseId=…`                         |
+|  * 当前: 我的纠纷 > 新建案件  `/cases/new`                                       |
+|  * 当前: 庭审归档  `/review`                                                     |
+|  * 当前: 庭审归档 > 详情  `/review?id=...`                                       |
+|  * 当前: 设置  `/settings`                                                      |
+|  * 当前: 进化 > 原告律师  `/evolution/plaintiff`                                |
+|  * 当前: 进化 > 被告律师  `/evolution/defendant`                                |
+|  * 当前: 进化 > Gene  `/evolution/genes`                                        |
+|  * 当前: 进化 > Capsule  `/evolution/capsules`                                  |
+|  * 当前: 进化 > 版本谱系  `/evolution/lineage`                                  |
+|  * 当前: 进化 > 训练任务  `/evolution/training`                                 |
+|  * 当前: 竞技场 > 配置  `/arena`                                                 |
+|  * 当前: 竞技场 > 结果  `/arena/runs/:id`                                       |
 |  * 当前: 治理与设置  `/governance`                                                |
 +----------------------------------------------------------------------------+
 ```
@@ -63,5 +69,6 @@
 
 - 调整壳或边栏时：**先改 [app-shell.md](./app-shell.md) 与本文件**，再同步各页线框说明。
 - 新增页面：从 `README.md` 登记路径，在「面包屑速查」中补一行，再生成线框（**不**恢复顶栏 ASCII）。
+- **聚合页完整 ASCII**：[/matters.md](./matters.md)；咨询、稿库见 [consult.md](./consult.md)、[drafts.md](./drafts.md)。
 
-更新：2026-03-26
+更新：2026-03-28（增补：`/settings` 面包屑；壳与侧栏折叠见 app-shell）

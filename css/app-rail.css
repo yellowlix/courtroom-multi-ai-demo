@@ -9,11 +9,20 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid rgba(56, 31, 16, 0.1);
-  background: rgba(255, 252, 247, 0.72);
+  border-right: 1px solid rgba(56, 31, 16, 0.12);
+  /* 暖羊皮纸：与主区渐变同系，略深一档 + 内光，避免「死白」 */
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, transparent 38%),
+    radial-gradient(ellipse 130% 70% at 0% 0%, rgba(167, 131, 66, 0.16), transparent 52%),
+    radial-gradient(ellipse 90% 55% at 100% 100%, rgba(143, 35, 35, 0.07), transparent 48%),
+    linear-gradient(155deg, #f3e9d8 0%, #ebe0cc 42%, #e3d8c2 100%);
+  box-shadow:
+    inset -1px 0 0 rgba(255, 252, 245, 0.55),
+    inset 0 0 0 1px rgba(61, 33, 17, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
   backdrop-filter: blur(14px);
   transition: width 220ms ease;
-  z-index: 5;
+  z-index: 50;
 }
 
 #appRail.app-rail--collapsed {
@@ -25,7 +34,8 @@
   align-items: center;
   justify-content: flex-end;
   padding: 12px 10px 8px;
-  border-bottom: 1px solid rgba(56, 31, 16, 0.06);
+  border-bottom: 1px solid rgba(56, 31, 16, 0.08);
+  background: linear-gradient(180deg, rgba(255, 248, 238, 0.35) 0%, transparent 100%);
 }
 
 .app-rail__toggle {
@@ -35,15 +45,15 @@
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  border: 1px solid rgba(56, 31, 16, 0.1);
-  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(56, 31, 16, 0.12);
+  background: rgba(255, 242, 228, 0.55);
   color: var(--muted, #6c5446);
   cursor: pointer;
   transition: background 180ms ease, color 180ms ease;
 }
 
 .app-rail__toggle:hover {
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 250, 240, 0.88);
   color: var(--ink, #26170f);
 }
 
@@ -64,7 +74,27 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 8px 10px 20px;
+  padding: 10px 10px 16px;
+}
+
+/* 底栏：设置（与稿图 border-t 分区一致） */
+.app-rail__footer {
+  flex-shrink: 0;
+  padding: 8px 10px 12px;
+  border-top: 1px solid rgba(56, 31, 16, 0.1);
+  background: linear-gradient(0deg, rgba(61, 33, 17, 0.04) 0%, transparent 72%);
+}
+
+.app-rail__footer .app-rail__section-title {
+  padding-top: 4px;
+}
+
+#appRail.app-rail--collapsed .app-rail__footer .app-rail__section-title {
+  opacity: 0;
+  height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
 }
 
 .app-rail__section-title {
@@ -112,8 +142,8 @@ button.app-rail__item {
 }
 
 .app-rail__item:hover:not(.app-rail__item--dev):not(.app-rail__item--disabled) {
-  background: rgba(255, 255, 255, 0.55);
-  border-color: rgba(56, 31, 16, 0.06);
+  background: rgba(255, 236, 214, 0.45);
+  border-color: rgba(56, 31, 16, 0.08);
 }
 
 .app-rail__item--active {
@@ -154,6 +184,10 @@ button.app-rail__item {
   opacity: 1;
 }
 
+.app-rail__item:not(.app-rail__item--active):not(.app-rail__item--dev) .app-rail__ico {
+  opacity: 0.75;
+}
+
 .app-rail__label {
   flex: 1;
   min-width: 0;
@@ -177,10 +211,11 @@ button.app-rail__item {
   display: none;
 }
 
+/* 收起后与展开共用左内边距，图标列对齐同一垂线，避免「居中跳动」 */
 #appRail.app-rail--collapsed .app-rail__item {
-  justify-content: center;
-  padding-left: 8px;
-  padding-right: 8px;
+  justify-content: flex-start;
+  padding-left: 10px;
+  padding-right: 10px;
 }
 
 #appRail.app-rail--collapsed .app-rail__item--dev .app-rail__ico {
@@ -212,6 +247,8 @@ button.app-rail__item {
   }
 
   .app-rail__item {
-    justify-content: center;
+    justify-content: flex-start;
+    padding-left: 10px;
+    padding-right: 10px;
   }
 }

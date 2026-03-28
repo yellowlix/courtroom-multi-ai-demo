@@ -6,3 +6,11 @@ data/review-archive.json
 data/review-archive.json.tmp
 data/cases.json
 data/cases.json.tmp
+data/brief-drafts.json
+data/brief-drafts.json.tmp
+data/consult-sessions.json
+data/consult-sessions.json.tmp
+data/context-library.json
+data/context-library.json.tmp
+data/prompt-profile.json
+data/prompt-profile.json.tmp

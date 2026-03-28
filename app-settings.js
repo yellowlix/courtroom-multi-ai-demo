@@ -682,11 +682,11 @@
 
   function bindEvents() {
     refs.settingsBtn?.addEventListener("click", () => setSettingsOpen(true));
-    refs.closeSettingsBtn.addEventListener("click", () => setSettingsOpen(false));
+    refs.closeSettingsBtn?.addEventListener("click", () => setSettingsOpen(false));
     refs.overlay.addEventListener("click", () => setSettingsOpen(false));
-    refs.langZhBtn.addEventListener("click", () => setLocale("zh"));
-    refs.langEnBtn.addEventListener("click", () => setLocale("en"));
-    refs.modelInput.addEventListener("input", () => {
+    refs.langZhBtn?.addEventListener("click", () => setLocale("zh"));
+    refs.langEnBtn?.addEventListener("click", () => setLocale("en"));
+    refs.modelInput?.addEventListener("input", () => {
       localStorage.setItem(STORAGE.model, refs.modelInput.value);
       syncHeaderMeta();
     });
@@ -703,7 +703,7 @@
 
   function initModel() {
     const savedModel = localStorage.getItem(STORAGE.model);
-    if (savedModel) refs.modelInput.value = savedModel;
+    if (savedModel && refs.modelInput) refs.modelInput.value = savedModel;
   }
 
   initModel();

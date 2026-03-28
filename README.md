@@ -42,10 +42,22 @@ npm start
 4. 打开浏览器访问：
 
 ```text
-http://localhost:3000/courtroom
+http://localhost:3000/
 ```
 
-（访问 `http://localhost:3000/` 会重定向到 `/courtroom`。）
+根路径 **`/`** 会 **302** 到 **`/consult`**（Vite SPA，见 `client/`）。首次构建前请在 **`client/`** 安装依赖：`npm install --prefix client`。**SPA 需先构建前端**，否则 `/consult` 等路由会返回 503：
+
+```bash
+npm run build:client
+```
+
+再访问 `http://localhost:3000/consult`（或根路径）。静态资源由 `server.js` 从 **`client/dist`** 提供（`/assets/*`、`/favicon.svg`）。
+
+**本地双终端开发（推荐）**：终端 A `npm start`（`server.js`，默认 3000）；终端 B `npm run dev:client`（Vite，默认 5173，并将 `/api`、`/css`、`/js` 代理到 3000）。日常改 UI 用 **http://localhost:5173**。
+
+**与旧版静态页并存（迁移期）**：**`/courtroom`**（`index.html` 庭审大厅）、**`/review`**（`review.html` 归档）仍由服务端直接提供；**`/cases`**、**`/warcases`** 分别 **302** 到 **`/matters?tab=cases`**、**`/review`**（见 [docs/frontend-routing-styles.md](docs/frontend-routing-styles.md)）。后续可将庭审迁入同一 `AppShell`，仅替换主内容区。
+
+**后续 API（规划中，见 [docs/data-model.md](docs/data-model.md)）**：案件 **`/api/cases`** 已就绪；整理稿 **`brief-drafts`**、咨询 **`POST /api/consult/stream`（SSE）**、上下文 **`context-library.json` / `prompt-profile.json`** 等按 MVP 分阶段接入。
 
 **边做边学**：通用 Web 笔记与本案学习方向见 [`docs/learning/README.md`](docs/learning/README.md)。
 

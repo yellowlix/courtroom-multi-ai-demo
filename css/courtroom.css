@@ -45,7 +45,7 @@
       height: 10px;
       border-radius: 50%;
       border: 1px solid rgba(167, 131, 66, 0.28);
-      background: rgba(255, 255, 255, 0.84);
+      background: rgba(255, 248, 238, 0.92);
       box-shadow: 0 0 0 4px rgba(167, 131, 66, 0.06);
     }
 
@@ -63,8 +63,8 @@
     .phase-ghost {
       min-height: 144px;
       border-radius: 24px;
-      border: 1px dashed rgba(56, 31, 16, 0.08);
-      background: rgba(255, 255, 255, 0.14);
+      border: 1px dashed rgba(56, 31, 16, 0.1);
+      background: rgba(255, 244, 228, 0.35);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -89,8 +89,8 @@
     }
 
     .timeline-card.streaming {
-      border-color: rgba(143, 35, 35, 0.24);
-      background: rgba(255, 255, 255, 0.86);
+      border-color: rgba(143, 35, 35, 0.28);
+      background: rgba(255, 250, 240, 0.88);
     }
 
     .timeline-card.placeholder {

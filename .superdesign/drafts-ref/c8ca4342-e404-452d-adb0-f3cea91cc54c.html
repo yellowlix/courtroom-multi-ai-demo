@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的纠纷 | 案件详情</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Noto+Serif+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --paper: rgba(255, 250, 240, 0.76);
+            --paper-strong: rgba(255, 255, 252, 0.92);
+            --ink: #26170f;
+            --muted: #6c5446;
+            --accent: #8f2323;
+            --accent-deep: #6b1a1a;
+            --gold: #a78342;
+            --gold-border-soft: rgba(167, 131, 66, 0.2);
+            --gold-bg-soft: rgba(167, 131, 66, 0.08);
+            --green: #285943;
+            --border: rgba(56, 31, 16, 0.12);
+            --shadow: 0 12px 40px rgba(61, 33, 17, 0.08);
+            --shadow-strong: 0 20px 50px rgba(61, 33, 17, 0.12);
+            --font-display: 'Cormorant Garamond', serif;
+            --font-body: 'Noto Serif SC', serif;
+        }
+
+        .font-display { font-family: var(--font-display); }
+
+        .bg-court-main {
+            background: 
+                radial-gradient(circle at 12% 10%, rgba(167, 131, 66, 0.18), transparent 36%),
+                radial-gradient(circle at 84% 88%, rgba(143, 35, 35, 0.12), transparent 32%),
+                linear-gradient(140deg, #f8f3e6 0%, #e8ddca 100%);
+        }
+
+        .grid-overlay {
+            position: fixed; inset: 0; pointer-events: none; z-index: 0;
+            background-image: 
+                linear-gradient(rgba(63, 42, 29, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(63, 42, 29, 0.02) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        /* appRail Spec Implementation */
+        #appRail {
+            flex-shrink: 0; width: 220px; min-height: 100vh; display: flex; flex-direction: column;
+            border-right: 1px solid var(--border); background: rgba(255, 252, 247, 0.72); backdrop-filter: blur(14px);
+            transition: width 220ms ease; z-index: 40; position: relative;
+        }
+        #appRail.app-rail--collapsed { width: 64px; }
+        .app-rail__top { display: flex; align-items: center; justify-content: flex-end; padding: 12px 10px 8px; border-bottom: 1px solid rgba(56, 31, 16, 0.06); }
+        .app-rail__toggle { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(56, 31, 16, 0.1); background: rgba(255, 255, 255, 0.45); color: var(--muted); cursor: pointer; transition: background 180ms ease; }
+        .app-rail__toggle:hover { background: rgba(255, 255, 255, 0.72); color: var(--ink); }
+        .app-rail__scroll { flex: 1; overflow-y: auto; padding: 8px 10px 20px; }
+        .app-rail__section-title { font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(108, 84, 70, 0.55); padding: 10px 8px 6px; white-space: nowrap; overflow: hidden; }
+        .app-rail__item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 10px; margin-bottom: 4px; border-radius: 12px; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; transition: all 180ms ease; }
+        .app-rail__item:hover { background: rgba(255, 255, 255, 0.55); }
+        .app-rail__item--active { color: #fff7ef; background: linear-gradient(180deg, #a32828 0%, #8f2323 100%); box-shadow: 0 8px 18px rgba(143, 35, 35, 0.2); }
+        .app-rail__label { flex: 1; min-width: 0; line-height: 1.35; }
+        .app-rail--collapsed .app-rail__label, .app-rail--collapsed .app-rail__section-title { display: none; }
+        .app-rail--collapsed .app-rail__item { justify-content: center; }
+        .app-rail__divider { height: 1px; margin: 12px 6px; background: rgba(56, 31, 16, 0.08); }
+
+        .parchment-card {
+            background: var(--paper);
+            backdrop-filter: blur(14px);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: all 220ms ease;
+        }
+
+        .surface-switch {
+            display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 999px;
+            border: 1px solid rgba(56, 31, 16, 0.1); background: rgba(255, 252, 247, 0.66); backdrop-filter: blur(10px);
+        }
+        .surface-switch a {
+            min-width: 140px; border-radius: 999px; color: rgba(108, 84, 70, 0.85); font-size: 11px;
+            font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; padding: 11px 18px;
+            text-decoration: none; text-align: center; transition: all 180ms ease;
+        }
+        .surface-switch a.is-active {
+            color: #fff7ef; background: linear-gradient(180deg, var(--accent-deep) 0%, var(--accent) 100%);
+            box-shadow: 0 8px 18px rgba(143, 35, 35, 0.22);
+        }
+
+        .custom-scroll::-webkit-scrollbar { width: 5px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56, 31, 16, 0.15); border-radius: 10px; }
+        
+        .badge-gold { background: var(--gold-bg-soft); color: var(--gold); border: 1px solid var(--gold-border-soft); }
+    </style>
+</head>
+<body>
+    <div class="grid-overlay"></div>
+    <div class="relative flex min-h-screen z-10 font-[var(--font-body)] text-[var(--ink)] bg-court-main">
+        
+        <!-- Left Sidebar Rail (#appRail) -->
+        <aside id="appRail">
+            <div class="app-rail__top">
+                <button class="app-rail__toggle" id="rail-toggle-btn" onclick="document.getElementById('appRail').classList.toggle('app-rail--collapsed')">
+                    <iconify-icon icon="lucide:chevron-left" class="text-xl"></iconify-icon>
+                </button>
+            </div>
+            
+            <div class="app-rail__scroll custom-scroll">
+                <div class="app-rail__section-title">主要模块</div>
+                <a href="#" id="nav-consult" class="app-rail__item">
+                    <iconify-icon icon="lucide:message-square" class="text-xl"></iconify-icon>
+                    <span class="app-rail__label">法律咨询</span>
+                </a>
+                <a href="#" id="nav-matters" class="app-rail__item app-rail__item--active">
+                    <iconify-icon icon="lucide:briefcase" class="text-xl"></iconify-icon>
+                    <span class="app-rail__label">我的纠纷</span>
+                </a>
+                <a href="#" id="nav-courtroom" class="app-rail__item">
+                    <iconify-icon icon="lucide:scale" class="text-xl"></iconify-icon>
+                    <span class="app-rail__label">庭审大厅</span>
+                </a>
+                <a href="#" id="nav-prompt" class="app-rail__item">
+                    <iconify-icon icon="lucide:terminal" class="text-xl"></iconify-icon>
+                    <span class="app-rail__label">上下文与 Prompt</span>
+                </a>
+
+                <div class="app-rail__divider"></div>
+                <div class="app-rail__section-title">归档</div>
+                
+                <a href="#" id="nav-review" class="app-rail__item">
+                    <iconify-icon icon="lucide:archive" class="text-xl"></iconify-icon>
+                    <span class="app-rail__label">庭审归档</span>
+                </a>
+
+                <div class="flex-1"></div>
+                
+                <div class="app-rail__divider mt-auto"></div>
+                <a href="#" id="nav-settings" class="app-rail__item">
+                    <iconify-icon icon="lucide:settings" class="text-xl"></iconify-icon>
+                    <span class="app-rail__label">设置</span>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <div class="flex-1 flex flex-col">
+            <!-- Top Header -->
+            <header class="h-16 border-b border-[var(--border)] bg-white/40 flex items-center justify-between px-8 backdrop-blur-md sticky top-0 z-30">
+                <div class="flex items-center gap-3 text-xs tracking-wider uppercase font-bold text-[var(--muted)]">
+                    <span class="hover:text-[var(--ink)] cursor-pointer transition-colors">我的纠纷</span>
+                    <iconify-icon icon="lucide:chevron-right" class="text-[10px] opacity-40"></iconify-icon>
+                    <span class="text-[var(--ink)]">案件详情</span>
+                </div>
+                <div class="flex items-center gap-6">
+                    <div class="flex items-center gap-2 group cursor-pointer">
+                        <div class="w-8 h-8 rounded-full border border-[var(--border)] overflow-hidden">
+                            <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" alt="User" class="w-full h-full">
+                        </div>
+                        <span class="text-sm font-semibold text-[var(--muted)] group-hover:text-[var(--ink)]">Felix</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Sub Navigation Tabs -->
+            <div class="px-8 py-6">
+                <div class="surface-switch">
+                    <a href="?tab=drafts" id="tab-link-drafts">整理稿</a>
+                    <a href="?tab=cases" id="tab-link-cases" class="is-active">案件</a>
+                </div>
+            </div>
+
+            <!-- Split View Content -->
+            <div class="flex-1 flex px-8 pb-8 gap-6 overflow-hidden">
+                <!-- Left: Case List -->
+                <div class="w-80 parchment-card rounded-3xl flex flex-col overflow-hidden">
+                    <div class="p-5 border-b border-[var(--border)] flex justify-between items-center bg-white/30">
+                        <h3 class="font-display text-lg font-bold tracking-tight text-[var(--ink)]">案件列表</h3>
+                        <button id="add-case-btn" class="w-8 h-8 flex items-center justify-center rounded-xl text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-all">
+                            <iconify-icon icon="lucide:plus" class="text-xl"></iconify-icon>
+                        </button>
+                    </div>
+                    <div class="flex-1 overflow-y-auto custom-scroll">
+                        <div class="p-3 space-y-2">
+                            <a href="#" id="case-card-1" class="block p-4 rounded-2xl bg-[var(--gold-bg-soft)] border-l-4 border-[var(--gold)] transition-all">
+                                <div class="flex justify-between items-start mb-2">
+                                    <span class="px-2 py-0.5 rounded bg-white text-[10px] font-bold text-[var(--gold)] border border-[var(--gold-border-soft)] uppercase tracking-tighter">Labor</span>
+                                    <span class="text-[10px] font-mono text-[var(--muted)]">03-28</span>
+                                </div>
+                                <h4 class="font-bold text-sm leading-tight text-[var(--ink)]">张三与某某科技解除劳动关系赔偿争议</h4>
+                            </a>
+                            <a href="#" id="case-card-2" class="block p-4 rounded-2xl border border-transparent hover:bg-white/40 transition-all group">
+                                <div class="flex justify-between items-start mb-2">
+                                    <span class="px-2 py-0.5 rounded bg-white/50 text-[10px] font-bold text-[var(--muted)] border border-[var(--border)] uppercase tracking-tighter">Labor</span>
+                                    <span class="text-[10px] font-mono text-[var(--muted)]">03-20</span>
+                                </div>
+                                <h4 class="font-medium text-sm leading-tight text-[var(--muted)] group-hover:text-[var(--ink)]">李四竞业限制协议违约赔偿案</h4>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Detailed Content -->
+                <div class="flex-1 overflow-y-auto custom-scroll pr-2">
+                    <div class="parchment-card rounded-[2rem] overflow-hidden">
+                        <!-- Banner Area -->
+                        <div class="p-10 border-b border-[var(--border)]">
+                            <div class="flex flex-col lg:flex-row justify-between items-start gap-6">
+                                <div class="flex-1 space-y-4">
+                                    <div class="flex items-center gap-3">
+                                        <span class="badge-gold px-3 py-1 rounded text-xs font-bold uppercase tracking-widest">劳动仲裁案件</span>
+                                        <span class="text-[10px] font-mono tracking-widest text-[var(--muted)] opacity-60">REF: CZ-2024-0328</span>
+                                    </div>
+                                    <h1 class="font-display text-4xl font-bold leading-[1.1] tracking-tight text-[var(--ink)]">
+                                        张三与某某科技解除劳动关系赔偿争议
+                                    </h1>
+                                    <div class="flex items-center gap-4 text-xs italic text-[var(--muted)]">
+                                        <span>创建: 2024.03.28</span>
+                                        <span class="w-1 h-1 rounded-full bg-[var(--border)]"></span>
+                                        <span>更新: 2小时前</span>
+                                    </div>
+                                </div>
+                                <div class="flex gap-3">
+                                    <a href="#" id="cta-enter-court" class="flex items-center gap-2 px-8 py-3.5 bg-gradient-to-b from-[var(--accent)] to-[var(--accent-deep)] text-[#fff7ef] rounded-2xl font-bold shadow-lg shadow-red-900/20 hover:scale-[1.02] transition-all">
+                                        <iconify-icon icon="lucide:gavel" class="text-xl"></iconify-icon>
+                                        <span>进入庭审</span>
+                                    </a>
+                                    <a href="#" id="cta-review" class="flex items-center gap-2 px-8 py-3.5 border-2 border-[var(--accent)] text-[var(--accent)] rounded-2xl font-bold hover:bg-[var(--accent)] hover:text-white transition-all">
+                                        <iconify-icon icon="lucide:history"></iconify-icon>
+                                        <span>复盘</span>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Detail Tabs -->
+                        <div class="px-10 border-b border-[var(--border)] bg-white/20">
+                            <div class="flex gap-10">
+                                <button class="py-5 border-b-2 border-[var(--accent)] text-[var(--accent)] text-sm font-bold tracking-widest uppercase">摘要</button>
+                                <button class="py-5 border-b-2 border-transparent text-[var(--muted)] hover:text-[var(--ink)] text-sm font-semibold tracking-widest uppercase transition-colors">申请请求</button>
+                                <button class="py-5 border-b-2 border-transparent text-[var(--muted)] hover:text-[var(--ink)] text-sm font-semibold tracking-widest uppercase transition-colors">证据清单</button>
+                                <button class="py-5 border-b-2 border-transparent text-[var(--muted)] hover:text-[var(--ink)] text-sm font-semibold tracking-widest uppercase transition-colors">归档 Runs</button>
+                            </div>
+                        </div>
+
+                        <!-- Main Grid Section -->
+                        <div class="p-10 grid grid-cols-1 lg:grid-cols-3 gap-12">
+                            <div class="lg:col-span-2 space-y-10">
+                                <section>
+                                    <div class="flex items-center gap-3 mb-4">
+                                        <div class="w-8 h-8 rounded-lg bg-[var(--gold-bg-soft)] flex items-center justify-center">
+                                            <iconify-icon icon="lucide:scroll-text" class="text-[var(--gold)]"></iconify-icon>
+                                        </div>
+                                        <h3 class="font-display text-2xl font-bold tracking-tight">案情概要</h3>
+                                    </div>
+                                    <p class="text-[var(--ink)] leading-relaxed text-lg text-justify opacity-90">
+                                        申请人张三于2021年6月入职被申请人某某科技公司，担任高级软件工程师。2024年3月，公司以“组织架构调整”为由解除劳动关系，拒绝支付法定赔偿金。本案争议点集中于架构调整的合法性依据及其是否属于《劳动合同法》规定的客观情况发生重大变化。
+                                    </p>
+                                </section>
+
+                                <section class="parchment-card !bg-white/40 border-dashed rounded-3xl p-8">
+                                    <h3 class="font-display text-xl font-bold mb-6 underline decoration-[var(--gold)] decoration-2 underline-offset-8">法律请求事项</h3>
+                                    <div class="space-y-4">
+                                        <div class="flex gap-4 p-4 rounded-2xl bg-white/50 border border-[var(--border)]">
+                                            <iconify-icon icon="lucide:check-circle" class="text-[var(--accent)] text-xl shrink-0 mt-0.5"></iconify-icon>
+                                            <p class="text-sm font-medium">请求裁决被申请人支付违法解除劳动合同赔偿金共计人民币 <span class="font-bold">210,000</span> 元。</p>
+                                        </div>
+                                        <div class="flex gap-4 p-4 rounded-2xl bg-white/50 border border-[var(--border)]">
+                                            <iconify-icon icon="lucide:check-circle" class="text-[var(--accent)] text-xl shrink-0 mt-0.5"></iconify-icon>
+                                            <p class="text-sm font-medium">请求支付2024年3月未结工资及加班费计人民币 <span class="font-bold">12,500</span> 元。</p>
+                                        </div>
+                                    </div>
+                                </section>
+                            </div>
+
+                            <div class="space-y-8">
+                                <div class="p-6 rounded-3xl bg-[var(--gold-bg-soft)] border border-[var(--gold-border-soft)]">
+                                    <h4 class="font-display text-lg font-bold mb-5 flex items-center justify-between">
+                                        <span>庭审 Runs</span>
+                                        <span class="px-2 py-0.5 rounded bg-[var(--gold)] text-[white] text-[9px] font-bold">3 TOTAL</span>
+                                    </h4>
+                                    <div class="space-y-3">
+                                        <div class="p-4 rounded-2xl bg-white/60 border border-[var(--border)] group hover:border-[var(--accent)] transition-all cursor-pointer">
+                                            <div class="flex justify-between items-center mb-1">
+                                                <span class="text-xs font-bold">Run #03 - 终审模拟</span>
+                                                <iconify-icon icon="lucide:chevron-right" class="text-[var(--muted)] group-hover:text-[var(--accent)]"></iconify-icon>
+                                            </div>
+                                            <span class="text-[10px] text-[var(--muted)] font-mono">今天 14:22</span>
+                                        </div>
+                                        <div class="p-4 rounded-2xl bg-white/40 border border-[var(--border)] opacity-60">
+                                            <div class="flex justify-between items-center mb-1">
+                                                <span class="text-xs font-bold">Run #02 - 证据链测试</span>
+                                            </div>
+                                            <span class="text-[10px] text-[var(--muted)] font-mono">昨日 18:05</span>
+                                        </div>
+                                    </div>
+                                    <button class="w-full mt-5 py-3 border-2 border-dashed border-[var(--gold)] rounded-2xl text-[var(--gold)] text-xs font-bold hover:bg-[var(--gold)] hover:text-white transition-all">
+                                        + 启动新轮次模拟
+                                    </button>
+                                </div>
+
+                                <div class="p-6 space-y-5">
+                                    <h4 class="font-display text-lg font-bold">证据状态 (3)</h4>
+                                    <div class="space-y-4">
+                                        <div class="flex items-center gap-3">
+                                            <div class="w-2 h-2 rounded-full bg-emerald-600"></div>
+                                            <span class="text-xs font-medium">劳动合同副本</span>
+                                            <span class="ml-auto text-[10px] text-[var(--muted)]">已提交</span>
+                                        </div>
+                                        <div class="flex items-center gap-3">
+                                            <div class="w-2 h-2 rounded-full bg-emerald-600"></div>
+                                            <span class="text-xs font-medium">解除协议文本</span>
+                                            <span class="ml-auto text-[10px] text-[var(--muted)]">已提交</span>
+                                        </div>
+                                        <div class="flex items-center gap-3">
+                                            <div class="w-2 h-2 rounded-full bg-amber-500"></div>
+                                            <span class="text-xs font-medium">钉钉架构调整截图</span>
+                                            <span class="ml-auto text-[10px] text-[var(--muted)]">待审定</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

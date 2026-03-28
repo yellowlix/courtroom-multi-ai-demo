@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>整理稿库 - Courtroom Multi-Agent Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Noto+Serif+SC:wght@400;500;700&display=swap');
+
+        :root {
+            --paper: rgba(255, 250, 240, 0.76);
+            --paper-strong: rgba(255, 255, 252, 0.92);
+            --ink: #26170f;
+            --muted: #6c5446;
+            --accent: #8f2323;
+            --accent-deep: #6b1a1a;
+            --gold: #a78342;
+            --gold-border-soft: rgba(167, 131, 66, 0.2);
+            --gold-bg-soft: rgba(167, 131, 66, 0.08);
+            --green: #285943;
+            --border: rgba(56, 31, 16, 0.12);
+            --shadow: 0 12px 40px rgba(61, 33, 17, 0.08);
+            --shadow-strong: 0 20px 50px rgba(61, 33, 17, 0.12);
+            --font-display: 'Cormorant Garamond', serif;
+            --font-body: 'Noto Serif SC', serif;
+        }
+
+        body {
+            margin: 0;
+            color: var(--ink);
+            font-family: var(--font-body);
+            background: 
+                radial-gradient(circle at 12% 10%, rgba(167, 131, 66, 0.18), transparent 36%),
+                radial-gradient(circle at 84% 88%, rgba(143, 35, 35, 0.12), transparent 32%),
+                linear-gradient(140deg, #f8f3e6 0%, #e8ddca 100%);
+            min-height: 100vh;
+            background-attachment: fixed;
+        }
+
+        .font-display { font-family: var(--font-display); }
+        .font-body { font-family: var(--font-body); }
+
+        #appRail {
+            flex-shrink: 0;
+            width: 220px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid rgba(56, 31, 16, 0.1);
+            background: rgba(255, 252, 247, 0.72);
+            backdrop-filter: blur(14px);
+            transition: width 220ms ease;
+            z-index: 50;
+        }
+
+        #appRail.app-rail--collapsed { width: 64px; }
+
+        .app-rail__top {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding: 12px 10px 8px;
+            border-bottom: 1px solid rgba(56, 31, 16, 0.06);
+        }
+
+        .app-rail__toggle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            border: 1px solid rgba(56, 31, 16, 0.1);
+            background: rgba(255, 255, 255, 0.45);
+            color: var(--muted);
+            cursor: pointer;
+            transition: background 180ms ease, color 180ms ease;
+        }
+
+        .app-rail__toggle:hover { background: rgba(255, 255, 255, 0.72); color: var(--ink); }
+
+        #appRail.app-rail--collapsed .app-rail__toggle-icon--open { display: none; }
+        #appRail:not(.app-rail--collapsed) .app-rail__toggle-icon--shut { display: none; }
+
+        .app-rail__scroll {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 8px 10px 20px;
+        }
+
+        .app-rail__section-title {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: rgba(108, 84, 70, 0.55);
+            padding: 10px 8px 6px;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        #appRail.app-rail--collapsed .app-rail__section-title { opacity: 0; height: 0; padding: 0; margin: 0; pointer-events: none; }
+
+        .app-rail__item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-height: 44px;
+            padding: 8px 10px;
+            margin-bottom: 4px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--ink);
+            text-decoration: none;
+            border: 1px solid transparent;
+            background: transparent;
+            cursor: pointer;
+            box-sizing: border-box;
+            transition: background 180ms ease, border-color 180ms ease, color 180ms ease, opacity 180ms ease;
+        }
+
+        .app-rail__item:hover:not(.app-rail__item--active) { background: rgba(255, 255, 255, 0.55); border-color: rgba(56, 31, 16, 0.06); }
+
+        .app-rail__item--active {
+            color: #fff7ef;
+            background: linear-gradient(180deg, #a32828 0%, #8f2323 100%);
+            box-shadow: 0 8px 18px rgba(143, 35, 35, 0.2);
+        }
+
+        .app-rail__ico { flex-shrink: 0; font-size: 1.15rem; opacity: 0.92; }
+        .app-rail__label { flex: 1; min-width: 0; line-height: 1.35; }
+        
+        #appRail.app-rail--collapsed .app-rail__label { display: none; }
+        #appRail.app-rail--collapsed .app-rail__item { justify-content: center; }
+
+        .app-rail__divider { height: 1px; margin: 12px 6px; background: rgba(56, 31, 16, 0.08); }
+
+        .parchment-card {
+            background: var(--paper);
+            backdrop-filter: blur(14px);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: all 220ms ease;
+        }
+
+        .legal-table th {
+            font-family: var(--font-body);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--muted);
+            border-bottom: 2px solid var(--gold-border-soft);
+            padding: 1rem 1.5rem;
+        }
+
+        .btn-gold {
+            background: var(--gold-bg-soft);
+            border: 1px solid var(--gold-border-soft);
+            color: var(--gold);
+            transition: all 180ms ease;
+        }
+
+        .btn-gold:hover {
+            background: var(--gold);
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(167, 131, 66, 0.2);
+        }
+
+        @media (max-width: 1024px) {
+            #appRail { width: 64px; }
+            #appRail:not(.app-rail--collapsed) { width: 200px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="flex min-h-screen">
+        <!-- Sidebar (App Rail) -->
+        <aside id="appRail">
+            <div class="app-rail__top">
+                <button id="nav-toggle-btn" class="app-rail__toggle" aria-label="Toggle Sidebar" onclick="document.getElementById('appRail').classList.toggle('app-rail--collapsed')">
+                    <iconify-icon icon="lucide:chevron-left" class="app-rail__toggle-icon--open"></iconify-icon>
+                    <iconify-icon icon="lucide:chevron-right" class="app-rail__toggle-icon--shut"></iconify-icon>
+                </button>
+            </div>
+
+            <div class="app-rail__scroll custom-scroll">
+                <div class="app-rail__section-title">核心业务</div>
+                
+                <a href="#" id="nav-consult-link" class="app-rail__item">
+                    <iconify-icon icon="lucide:message-square" class="app-rail__ico"></iconify-icon>
+                    <span class="app-rail__label">法律咨询</span>
+                </a>
+
+                <a href="#" id="nav-matters-link" class="app-rail__item app-rail__item--active">
+                    <iconify-icon icon="lucide:briefcase" class="app-rail__ico"></iconify-icon>
+                    <span class="app-rail__label">我的纠纷</span>
+                </a>
+
+                <a href="#" id="nav-courtroom-link" class="app-rail__item">
+                    <iconify-icon icon="lucide:gavel" class="app-rail__ico"></iconify-icon>
+                    <span class="app-rail__label">庭审大厅</span>
+                </a>
+
+                <a href="#" id="nav-prompt-link" class="app-rail__item">
+                    <iconify-icon icon="lucide:terminal" class="app-rail__ico"></iconify-icon>
+                    <span class="app-rail__label">上下文与 Prompt</span>
+                </a>
+
+                <div class="app-rail__divider"></div>
+                <div class="app-rail__section-title">归档</div>
+
+                <a href="#" id="nav-review-link" class="app-rail__item">
+                    <iconify-icon icon="lucide:archive" class="app-rail__ico"></iconify-icon>
+                    <span class="app-rail__label">庭审归档</span>
+                </a>
+
+                <div class="mt-auto">
+                    <div class="app-rail__divider"></div>
+                    <a href="#" id="nav-settings-link" class="app-rail__item">
+                        <iconify-icon icon="lucide:settings" class="app-rail__ico"></iconify-icon>
+                        <span class="app-rail__label">设置</span>
+                    </a>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 flex flex-col relative min-w-0">
+            <!-- Top Bar -->
+            <header class="h-16 border-b border-[var(--border)] bg-white/40 backdrop-blur-md flex items-center justify-between px-8 z-40">
+                <div class="flex items-center gap-4 text-sm">
+                    <span class="text-[var(--muted)] opacity-60 font-body">当前案件:</span>
+                    <span class="font-medium font-body">XX解除劳动合同纠纷案</span>
+                    <span class="px-2 py-0.5 rounded bg-[var(--gold-bg-soft)] text-[var(--gold)] text-[10px] font-bold border border-[var(--gold-border-soft)]">审理中</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-2 mr-4 text-xs font-serif italic text-[var(--muted)]">
+                        <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                        系统在线
+                    </div>
+                    <button id="header-settings-btn" class="p-2 hover:bg-black/5 rounded-full transition-colors">
+                        <iconify-icon icon="lucide:bell" class="text-lg text-[var(--muted)]"></iconify-icon>
+                    </button>
+                    <div class="w-8 h-8 rounded-full bg-[var(--gold)]/20 flex items-center justify-center text-[var(--gold)] font-bold text-xs border border-[var(--gold-border-soft)]">律</div>
+                </div>
+            </header>
+
+            <!-- Breadcrumb Area -->
+            <div class="px-8 py-3 bg-white/10 border-b border-[var(--border)]">
+                <nav class="text-[11px] font-mono tracking-wider text-[var(--muted)]">
+                    * 当前: <span class="text-[var(--ink)] font-bold">整理稿库</span> <span class="opacity-40 ml-1">/drafts</span>
+                </nav>
+            </div>
+
+            <!-- Content Wrapper -->
+            <div class="flex-1 p-8 overflow-y-auto custom-scroll">
+                <!-- Page Header -->
+                <div class="mb-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
+                    <div>
+                        <h2 class="font-display text-5xl font-bold text-[var(--ink)] tracking-tight">整理稿库</h2>
+                        <p class="text-[var(--muted)] text-sm mt-3 font-body italic opacity-80 leading-relaxed max-w-xl">这里存储了您在咨询阶段生成的案件要点。您可以随时编辑它们，或作为卷宗基础开启一场正式庭审。</p>
+                    </div>
+                    <button id="btn-new-draft" class="btn-gold px-7 py-3 rounded-xl text-sm font-bold flex items-center gap-2 shadow-sm">
+                        <iconify-icon icon="lucide:plus-circle" class="text-lg"></iconify-icon>
+                        <span>新建空白稿</span>
+                    </button>
+                </div>
+
+                <!-- Parchment Table Container -->
+                <div class="parchment-card rounded-2xl overflow-hidden border border-[var(--border)]">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left legal-table border-collapse">
+                            <thead class="bg-white/30">
+                                <tr>
+                                    <th class="text-[11px] font-bold">标题</th>
+                                    <th class="text-[11px] font-bold">摘要</th>
+                                    <th class="text-[11px] font-bold">更新时间</th>
+                                    <th class="text-[11px] font-bold">来源会话</th>
+                                    <th class="text-[11px] font-bold text-right">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-[var(--border)]">
+                                <tr class="hover:bg-white/50 transition-all group">
+                                    <td class="py-5">
+                                        <div class="flex items-center gap-4">
+                                            <div class="w-10 h-10 rounded-lg bg-[var(--gold-bg-soft)] flex items-center justify-center text-[var(--gold)] border border-[var(--gold-border-soft)]">
+                                                <iconify-icon icon="lucide:file-text" class="text-xl"></iconify-icon>
+                                            </div>
+                                            <div>
+                                                <div class="font-bold text-[var(--ink)] font-body">未命名整理稿-001</div>
+                                                <div class="text-[10px] text-[var(--muted)] opacity-60 font-mono">DRAFT_ID: 7d70a532</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="text-sm text-[var(--muted)] max-w-xs font-body leading-snug">
+                                        关于XX解除劳动合同纠纷的初步整理，包含申请人主张及初步证据梳理...
+                                    </td>
+                                    <td class="text-sm text-[var(--muted)] font-mono opacity-80">
+                                        2024-03-28 14:30
+                                    </td>
+                                    <td>
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-black/5 text-[var(--muted)] text-[10px] font-mono border border-black/5">
+                                            <iconify-icon icon="lucide:hash" class="text-[8px]"></iconify-icon>
+                                            consult_0328_01
+                                        </span>
+                                    </td>
+                                    <td class="text-right">
+                                        <div class="flex justify-end gap-3 px-4">
+                                            <a href="#" id="btn-edit-draft-1" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--border)] text-xs font-bold text-[var(--muted)] hover:bg-white hover:text-[var(--ink)] transition-all">
+                                                <iconify-icon icon="lucide:pencil-line"></iconify-icon>
+                                                <span>编辑</span>
+                                            </a>
+                                            <a href="#" id="btn-court-enter-1" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--accent)] text-white text-xs font-bold shadow-md hover:bg-[var(--accent-deep)] transition-all">
+                                                <iconify-icon icon="lucide:gavel"></iconify-icon>
+                                                <span>进入法庭</span>
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <!-- Skeleton row for visual balance -->
+                                <tr class="opacity-40">
+                                    <td class="py-12 text-center italic text-xs font-serif text-[var(--muted)]" colspan="5">
+                                        <div class="flex flex-col items-center gap-2">
+                                            <iconify-icon icon="lucide:feather" class="text-2xl opacity-20"></iconify-icon>
+                                            <span>历史记录暂无更多更新</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Footer Ornament -->
+                <footer class="mt-16 flex flex-col items-center gap-4 opacity-30">
+                    <div class="w-32 h-px bg-gradient-to-r from-transparent via-[var(--gold-border-soft)] to-transparent"></div>
+                    <iconify-icon icon="lucide:scale" class="text-2xl text-[var(--gold)]"></iconify-icon>
+                    <div class="text-[10px] uppercase tracking-widest font-bold">Theatrical Courtroom Demo Workspace</div>
+                </footer>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

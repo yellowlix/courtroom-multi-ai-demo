@@ -5,7 +5,9 @@
   "description": "A multi-agent courtroom demo powered by real OpenAI API calls.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "build:client": "npm run build --prefix client",
+    "dev:client": "npm run dev --prefix client"
   },
   "dependencies": {
     "openai": "^6.6.0"

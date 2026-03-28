@@ -4,9 +4,9 @@
 
 | 项 | 值 |
 |----|-----|
-| **路径** | `/courtroom`（`GET /` → 302 `/courtroom`） |
+| **路径** | `/courtroom`；根路径 **`/`** 当前代码多为 302 → `/courtroom`，**产品定稿** 为 302 → `/consult`（见 MVP §7.4） |
 | **本地完整 URL** | `http://localhost:3000/courtroom` |
-| **查询参数（可选）** | `?caseId=` 指定卷宗/案件（若与案件中心打通） |
+| **查询参数（可选）** | `?caseId=` 指定卷宗/案件（与「我的纠纷」/案件绑定后一致） |
 | **状态** | **已实现**（`server.js` 对 `GET /courtroom` 返回 `index.html`） |
 | **样式** | `css/court-shared.css` + `css/app-rail.css` + `css/courtroom.css`；`body[data-app-page="courtroom"]`（见 `js/app-shell.js`） |
 

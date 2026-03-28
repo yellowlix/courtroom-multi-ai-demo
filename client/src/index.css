@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+/* 与根目录 index.html Tailwind 扩展、:root 令牌对齐 */
+@theme {
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-gold: var(--gold);
+  --color-paper: var(--paper);
+  --color-border: var(--border);
+  --color-border-subtle: rgba(56, 31, 16, 0.12);
+  --font-display: "Cormorant Garamond", "Cormorant_Garamond", serif;
+  --font-body: "Noto Serif SC", "Source Serif 4", serif;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.app-main-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
