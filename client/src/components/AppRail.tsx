@@ -6,7 +6,7 @@ const STORAGE_KEY = "court_app_rail_collapsed";
 
 /** 整理稿独立路由 /drafts 与「我的纠纷」同一业务域，侧栏高亮「我的纠纷」 */
 function mattersFamilyActive(pathname: string): boolean {
-  return pathname.startsWith("/matters") || pathname.startsWith("/drafts");
+  return pathname.startsWith("/matters") || pathname.startsWith("/drafts") || pathname.startsWith("/cases/new");
 }
 
 function NavItem({

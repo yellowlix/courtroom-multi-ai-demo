@@ -35,8 +35,12 @@ flowchart LR
 | `review-archive.json` | **已实现** | 庭审归档 / 复盘条目 |
 | `context-library.json` | **规划中** | 上下文卡片库（§7.4） |
 | `prompt-profile.json` | **规划中** | 共享基底 + 模式块 + 版本元数据（§7.4） |
-| `brief-drafts.json` | **规划中** | 整理稿 CRUD（§1.2） |
-| `consult-sessions.json` | **规划中** | 咨询会话与消息（§7.4 链条 1） |
+| `brief-drafts.json` | **迁移中** | 旧“整理稿”兼容层，不再作为最终业务对象 |
+| `case-profiles.json` | **定稿** | 案件详情（卷宗层） |
+| `hearing-prep-briefs.json` | **定稿** | 开庭备庭稿（我方备庭 + 对方抗辩预测） |
+| `arbitration-cases.json` | **定稿** | 仲裁案件壳对象 |
+| `arbitration-runs.json` | **定稿** | 单次开庭场次记录 |
+| `consult-sessions.json` | **定稿** | 咨询会话与消息（链条起点） |
 
 `data/*.json` 通常应 **`.gitignore`**（与现有仓库策略一致）。
 
@@ -123,24 +127,25 @@ flowchart LR
 
 ---
 
-## 7. `brief-drafts.json`（规划中）
+## 7. `brief-drafts.json`（迁移层）
 
-根对象建议：`{ "version": 1, "items": BriefDraft[] }`
+旧 `BriefDraft` 保留仅用于迁移，不再作为最终产品对象。其旧字段将逐步拆分进入：
 
-**BriefDraft**：与 **新建案件** 字段 **同一卷宗模型**（MVP §1.2），至少包含：
+- `case-profiles.json`
+- `hearing-prep-briefs.json`
+- `arbitration-cases.json`
 
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| `id` | string | `briefId` |
-| `consultSessionId` | string? | 来源咨询会话 |
-| `title` / `summary` / `plaintiffClaim` / `defendantDirection` / `evidenceNotes` | string | 与 Case 对齐的可编辑字段 |
-| `createdAt` / `updatedAt` | string ISO | 稿库排序与审计 |
+字段迁移方向：
 
-`caseId` 可在 **挂接到案** 时写入（`/matters`），非每稿必有。
+- `summary` → `案件详情.事实概述`
+- `plaintiffClaim` → `案件详情.仲裁请求列表` + `开庭备庭稿.我方核心主张列表`
+- `defendantDirection` → `开庭备庭稿.对方可能抗辩预测列表`
+- `evidenceNotes` → `案件详情.证据列表`
+- `caseText` → 改为运行时由 `案件详情 + 开庭备庭稿` 拼装，不再作为主存字段
 
 ---
 
-## 8. `consult-sessions.json`（规划中）
+## 8. `consult-sessions.json`（定稿）
 
 根对象建议：`{ "version": 1, "items": ConsultSession[] }`
 
@@ -149,27 +154,136 @@ flowchart LR
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | `id` | string | `consultSessionId` |
-| `messages` | array | `{ role, content, createdAt? }[]` 或等价 |
-| `briefId` | string? | 当前主整理稿（1:1 默认；多稿时见 §7.4） |
+| `title` | string | 会话标题；可由首轮提问或首个附件名自动生成 |
+| `archived` | boolean | 是否已归档；归档后仍可恢复并继续追问 |
+| `案件详情ID` | string? | 咨询生成的案件详情 |
+| `开庭备庭稿ID` | string? | 咨询生成的开庭备庭稿 |
+| `messages` | array | `ConsultMessage[]`；保留完整对话与附件记录 |
 | `createdAt` / `updatedAt` | string ISO | 会话生命周期 |
 
-与 **`POST /api/consult/stream`**（SSE，§7.4）配合：流式结束后更新 `messages` 并可能生成/更新 `briefId`。
+**ConsultMessage**：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `role` | string | `user` \| `assistant` |
+| `content` | string | 消息正文；允许空字符串，但此时应至少存在附件 |
+| `attachments` | array? | `ConsultAttachment[]`；首版主要用于用户消息 |
+| `createdAt` | string ISO | 消息时间 |
+
+**ConsultAttachment**：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `fileName` | string | 原文件名 |
+| `mimeType` | string? | 文件类型 |
+| `size` | number? | 文件大小 |
+| `textContent` | string? | 文本类文件提取出的正文摘录；非文本文件可为空 |
+
+与 **`POST /api/consult/stream`** 配合：流式结束后更新 `messages`，后续通过生成动作产出 `案件详情` 与 `开庭备庭稿`。
 
 ---
 
-## 9. 标识符约定
+## 9. `case-profiles.json`（定稿）
+
+根对象建议：`{ "version": 1, "items": CaseProfile[] }`
+
+**CaseProfile（案件详情）**
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `案件详情ID` | string | 主键 |
+| `来源咨询会话ID` | string? | 来源咨询 |
+| `争议类型` | string | 如解除劳动合同争议 |
+| `申请人信息` | object | 主体信息 |
+| `被申请人信息` | object | 主体信息 |
+| `劳动关系信息` | string | 劳动关系基础描述 |
+| `事实概述` | string | 客观案情摘要 |
+| `时间线` | array | 关键事件顺序 |
+| `仲裁请求列表` | array | 每项请求单列 |
+| `争议焦点列表` | array | 仲裁庭关注问题 |
+| `证据列表` | array | 证据目录及证明目的 |
+| `风险提示` | string | 当前缺口或争议风险 |
+| `创建时间` / `更新时间` | string ISO | 审计 |
+
+---
+
+## 10. `hearing-prep-briefs.json`（定稿）
+
+根对象建议：`{ "version": 1, "items": HearingPrepBrief[] }`
+
+**HearingPrepBrief（开庭备庭稿）**
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `开庭备庭稿ID` | string | 主键 |
+| `来源咨询会话ID` | string? | 来源咨询 |
+| `关联案件详情ID` | string | 对应案件详情 |
+| `我方角色` | string | 申请人 / 被申请人 |
+| `对方真实答辩是否已获取` | boolean | 区分真实答辩与预测抗辩 |
+| `对方答辩来源` | string? | 若已取得答辩书，记录来源 |
+| `我方开场陈述` | string | 我方首轮陈述 |
+| `我方核心主张列表` | array | 我方主张 |
+| `我方举证计划` | array | 举证顺序与目的 |
+| `对方可能抗辩预测列表` | array | 对方可能攻击路径 |
+| `针对抗辩回应预案列表` | array | 我方预设回应 |
+| `仲裁庭可能发问列表` | array | 重点准备问题 |
+| `我方最后陈述要点` | array | 收束陈述 |
+| `调解建议` | array | 调解空间提示 |
+| `创建时间` / `更新时间` | string ISO | 审计 |
+
+---
+
+## 11. `arbitration-cases.json`（定稿）
+
+根对象建议：`{ "version": 1, "items": ArbitrationCase[] }`
+
+**ArbitrationCase（仲裁案件）**
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `仲裁案件ID` | string | 主键 |
+| `案件标题` | string | 展示名 |
+| `案件类型` | string | 劳动仲裁 |
+| `关联案件详情ID` | string | 输入卷宗 |
+| `关联开庭备庭稿ID` | string | 输入备庭稿 |
+| `案件状态` | string | 待开庭 / 开庭中 / 已复盘 |
+| `创建时间` / `更新时间` | string ISO | 审计 |
+
+---
+
+## 12. `arbitration-runs.json`（定稿）
+
+根对象建议：`{ "version": 1, "items": ArbitrationRun[] }`
+
+**ArbitrationRun（开庭场次）**
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `开庭场次ID` | string | 主键 |
+| `关联仲裁案件ID` | string | 所属案件 |
+| `关联案件详情ID` | string | 输入卷宗 |
+| `关联开庭备庭稿ID` | string | 输入备庭稿 |
+| `当前阶段` | string | 核对身份 / 申请人陈述 / 质证 / 辩论等 |
+| `发言记录列表` | array | 每轮仲裁发言 |
+| `结构化复盘草稿` | object | 庭审完成后的结构化结果 |
+| `开始时间` / `结束时间` | string ISO | 本场时序 |
+
+---
+
+## 13. 标识符约定
 
 | ID | 形态（建议） | 用途 |
 |----|----------------|------|
-| `caseId` | `case_*`（现网） | 案件、归档筛选、进庭 |
-| `runId` | 每场唯一 | 单场庭审、归档、Prompt 来源追溯 |
-| `briefId` | 自定义 uuid 或 `brief_*` | 整理稿、咨询关联 |
-| `consultSessionId` | 自定义 | 咨询持久化 |
-| 归档 `id` | 与 `review-archive` 条目一致 | 列表与详情 |
+| `consultSessionId` | `consult_*` | 咨询会话 |
+| `caseProfileId` | `profile_*` | 案件详情 |
+| `hearingPrepBriefId` | `prep_*` | 开庭备庭稿 |
+| `caseId` | `case_*` | 仲裁案件 |
+| `runId` | `run_*` | 单次开庭场次 |
+| `reviewId` | `review_*` | 复盘归档 |
 
 ---
 
-## 10. 相关文档
+## 14. 相关文档
 
 - 归档字段明细：[warcases-snapshot-field-map.md](warcases-snapshot-field-map.md)
 - 路由与治理持久化一句表：[frontend-routing-styles.md](frontend-routing-styles.md)
@@ -177,38 +291,43 @@ flowchart LR
 
 ---
 
-## 11. 对照「数据库设计」技能：当前 JSON 下**必要**与**可缓**
+## 15. 对照「数据库设计」技能：当前 JSON 下**必要**与**可缓**
 
 技能要点：**该拆表时拆**（重复更新、关系清晰、查询受益）；**该嵌套时嵌**（总是一起读、少变、图省事）。本项目 **未立项** 上 PostgreSQL/SQLite；下表表示 **逻辑上** 若迁移关系库时 **建议独立成「表」的实体** vs **可继续 JSON 文档**。
 
-### 11.1 逻辑实体必要性（P0 = 闭环必须有）
+### 15.1 逻辑实体必要性（P0 = 闭环必须有）
 
 | 逻辑实体 | 对应 JSON / 文件 | 必要性 | 说明 |
 |----------|-------------------|--------|------|
 | **案件 Case** | `cases.json` | **P0** | `caseId` 贯穿庭审、归档筛选 |
 | **归档条目 ReviewItem**（一场 run 一条） | `review-archive.json` | **P0** | `caseId`+`runId` 已产品定稿；复盘与抽取来源 |
-| **咨询会话 ConsultSession** | `consult-sessions.json`（规划） | **P0** | 链条 1 持久化 + 与稿互链 |
-| **整理稿 BriefDraft** | `brief-drafts.json`（规划） | **P0** | §1.2 稿库与进庭 |
+| **咨询会话 ConsultSession** | `consult-sessions.json` | **P0** | 链条起点，保留原始咨询与附件 |
+| **案件详情 CaseProfile** | `case-profiles.json` | **P0** | 客观卷宗层，供仲裁案件与开庭使用 |
+| **开庭备庭稿 HearingPrepBrief** | `hearing-prep-briefs.json` | **P0** | 我方备庭与对方抗辩预测 |
+| **仲裁案件 ArbitrationCase** | `arbitration-cases.json` | **P0** | 绑定案件详情与备庭稿的流程壳 |
+| **开庭场次 ArbitrationRun** | `arbitration-runs.json` | **P0** | 一案多次开庭的运行记录 |
 | **上下文卡片 ContextCard** | `context-library.json`（规划） | **P1** | 治理闭环；多行 CRUD，**上库时最宜独立表**（`enabled`、`sort_order` 可索引） |
 | **Prompt 配置 PromptProfile** | `prompt-profile.json`（规划） | **P1** | **单行文档型** 即可；上库可用 **一行 JSON 列** 或 KV，**不必**拆成多表 |
 
-### 11.2 可选规范化（非 MVP 必做）
+### 15.2 可选规范化（非 MVP 必做）
 
 | 主题 | 建议 | 何时需要 |
 |------|------|----------|
 | **ConsultMessage 独立表** | `messages[]` 从会话行拆成 `consult_messages(session_id, seq, role, content, …)` | 消息量很大、要按条检索或分页时 |
-| **Brief ↔ Case 多对多** | 中间表 `brief_case(brief_id, case_id)` | 一稿多案或一案多稿**真实出现**时；当前 §7.4 以 **稿上可选 `caseId`** 为主 |
+| **CaseProfile ↔ ArbitrationCase 多对多** | 中间表或版本引用 | 若同一案件详情需派生多仲裁案件时考虑 |
+| **HearingPrepBrief 版本历史** | `hearing_prep_brief_revisions` | 若同一案件需要多轮备庭稿比对时考虑 |
 | **Prompt 版本历史表** | `prompt_revision(id, profile_snapshot, derived_from_run_ids, …)` | 要强审计/回滚列表时；首版 **单文件 + meta** 即可 |
 
-### 11.3 上库时索引思路（实现时再说）
+### 15.3 上库时索引思路（实现时再说）
 
 - **`review_items(case_id, created_at)`**：按案拉归档列表。  
 - **`context_cards(enabled, sort_order)`** 或 **`(enabled, created_at)`**：注入拼接顺序。  
-- **`cases(created_at)`**：列表页排序。  
+- **`arbitration_cases(created_at)`**：案件列表排序。  
+- **`arbitration_runs(arbitration_case_id, started_at)`**：案件下历史场次。  
 
-### 11.4 结论（与技能一致）
+### 15.4 结论（与技能一致）
 
 - **现阶段**：**不必**为 MVP 引入数据库；`data/*.json` + 明确 **主键与外键式字段**（`caseId`、`runId`、`briefId`）已够。  
-- **最先值得表化的**（若迁 SQLite）：**`context_cards`**（多行筛选）、**`consult_messages`**（若消息变长）。  
+- **最先值得表化的**（若迁 SQLite）：**`context_cards`**、**`consult_messages`**、**`arbitration_runs`**。  
 - **可长期文档化**：**`prompt_profile` 整包**、**`ReviewItem` 快照大字段**（已是半结构化展示用）。  
 - **库选型**：技能不默认 PostgreSQL；若只单机部署，**SQLite** 足够；多用户/公网再上 §7.4 另议。

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { LOCALE_STORAGE_KEY } from "../lib/courtroomConstants";
+import { useTopBarActions } from "../context/TopBarActionsContext";
 
 type ArchiveRecord = {
   id: string;
@@ -116,6 +117,7 @@ function formatDate(value: string, zh: boolean): string {
 }
 
 export default function ReviewPage() {
+  const { setActions } = useTopBarActions();
   const [searchParams, setSearchParams] = useSearchParams();
   const [locale] = useState<"zh" | "en">(() =>
     typeof localStorage !== "undefined" && localStorage.getItem(LOCALE_STORAGE_KEY) === "en" ? "en" : "zh"
@@ -172,6 +174,37 @@ export default function ReviewPage() {
     () => [...new Set(fullArchive.map((i) => i.caseId).filter(Boolean))] as string[],
     [fullArchive]
   );
+
+  useEffect(() => {
+    const target = selected?.caseId ? `/courtroom?caseId=${encodeURIComponent(selected.caseId)}` : "/courtroom";
+    setActions(
+      <div className="flex items-center gap-2">
+        {caseIdFilter ? (
+          <button
+            type="button"
+            onClick={() => {
+              const next = new URLSearchParams(searchParams);
+              next.delete("caseId");
+              next.delete("id");
+              setSearchParams(next, { replace: true });
+            }}
+            className="inline-flex items-center gap-2 rounded-full border border-[rgba(56,31,16,0.12)] bg-white/55 px-4 py-2 text-[12px] font-bold text-ink hover:bg-white"
+          >
+            <iconify-icon icon="lucide:filter-x" />
+            {zh ? "清除筛选" : "Clear filter"}
+          </button>
+        ) : null}
+        <Link
+          to={target}
+          className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-[12px] font-bold text-white shadow-md hover:opacity-95"
+        >
+          <iconify-icon icon="lucide:landmark" />
+          {zh ? "回到庭审大厅" : "Open courtroom"}
+        </Link>
+      </div>
+    );
+    return () => setActions(null);
+  }, [caseIdFilter, searchParams, selected?.caseId, setActions, setSearchParams, zh]);
 
   if (loading) {
     return (
@@ -299,12 +332,15 @@ export default function ReviewPage() {
         </div>
       </aside>
 
-      <section className="flex-1 min-h-0 overflow-y-auto custom-scroll px-5 sm:px-8 py-8 lg:py-10">
+      <section className="flex-1 min-h-0 overflow-y-auto custom-scroll px-5 sm:px-8 py-8 lg:py-10 bg-[linear-gradient(180deg,rgba(255,251,245,0.88),rgba(247,238,226,0.68))]">
         {selected ? (
           <div className="max-w-4xl mx-auto pb-12">
             <header className="mb-10 pb-8 border-b border-[rgba(167,131,66,0.28)]">
               <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-8">
                 <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold mb-2">
+                    {zh ? "复盘详情" : "Review detail"}
+                  </p>
                   <p className="text-xs font-bold uppercase tracking-[0.15em] text-gold mb-3">{selected.caseType}</p>
                   <h1 className="font-display text-4xl lg:text-[2.75rem] font-bold text-ink leading-tight mb-4">{selected.title}</h1>
                   <p className="text-[15px] leading-8 text-muted mb-5">{selected.excerpt || selected.caseSummary[0] || ""}</p>
@@ -328,6 +364,40 @@ export default function ReviewPage() {
                 ) : null}
               </div>
             </header>
+
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px] mb-12">
+              <article className="rounded-[26px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.78)] p-6 shadow-[0_18px_48px_rgba(56,31,16,0.08)]">
+                <div className="flex items-center justify-between gap-3 mb-3">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
+                    {zh ? "法官理由摘录" : "Judge reasoning"}
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${badgeTone(selected.winner)}`}>
+                    {winnerLabel(selected.winner, zh)}
+                  </span>
+                </div>
+                <p className="text-[16px] leading-8 text-ink">
+                  {selected.judgeReason || (zh ? "（暂无结构化理由摘要）" : "(No reasoning summary yet)")}
+                </p>
+              </article>
+              <article className="rounded-[26px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.78)] p-6 shadow-[0_18px_48px_rgba(56,31,16,0.08)]">
+                <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-gold mb-3">
+                  {zh ? "胜负倾向" : "Outcome tendency"}
+                </div>
+                <div className={`inline-flex px-3 py-1 rounded-full border text-[11px] font-bold uppercase ${badgeTone(selected.winner)}`}>
+                  {winnerLabel(selected.winner, zh)}
+                </div>
+                <div className="mt-5 grid grid-cols-2 gap-3 text-[12px]">
+                  <div className="rounded-[16px] bg-[rgba(255,246,232,0.8)] px-4 py-3">
+                    <div className="text-muted uppercase text-[10px] tracking-[0.14em] mb-1">{zh ? "轮次" : "Rounds"}</div>
+                    <div className="font-display text-2xl font-bold text-ink">{selected.transcriptCount}</div>
+                  </div>
+                  <div className="rounded-[16px] bg-[rgba(255,246,232,0.8)] px-4 py-3">
+                    <div className="text-muted uppercase text-[10px] tracking-[0.14em] mb-1">{zh ? "来源" : "Source"}</div>
+                    <div className="font-bold text-ink">{selected.reviewSource === "structured" ? (zh ? "结构化" : "Structured") : zh ? "启发式" : "Heuristic"}</div>
+                  </div>
+                </div>
+              </article>
+            </div>
 
             <div className="flex flex-wrap gap-3 mb-12 text-[12px] text-ink">
               <span className="rounded-full border border-[rgba(56,31,16,0.1)] bg-[rgba(255,248,235,0.55)] px-3 py-1.5">
@@ -369,14 +439,6 @@ export default function ReviewPage() {
             <article className="mb-14">
               <div className="review-section-head">
                 <span className="review-section-num">02</span>
-                <h3 className="review-section-title">{zh ? "法官理由摘录" : "Judge reasoning"}</h3>
-              </div>
-              <p className="text-[16px] leading-8 text-ink pl-1">{selected.judgeReason || (zh ? "（暂无）" : "(None)")}</p>
-            </article>
-
-            <article className="mb-14">
-              <div className="review-section-head">
-                <span className="review-section-num">03</span>
                 <h3 className="review-section-title">{zh ? "争点与证据" : "Issues & evidence"}</h3>
               </div>
               <div className="grid md:grid-cols-2 gap-8 pl-1">
@@ -401,7 +463,7 @@ export default function ReviewPage() {
 
             <article>
               <div className="review-section-head">
-                <span className="review-section-num">04</span>
+                <span className="review-section-num">03</span>
                 <h3 className="review-section-title">{zh ? "原被告态势" : "Sides"}</h3>
               </div>
               <div className="grid xl:grid-cols-2 gap-6">

@@ -11,11 +11,15 @@ function AppShellInner() {
   const fullBleed = pathname === "/courtroom" || pathname === "/review";
 
   useEffect(() => {
-    document.body.dataset.appPage = "spa";
+    const route = pathname || "/";
+    const page = route.replace(/^\//, "").split("/")[0] || "home";
+    document.documentElement.dataset.appRoute = route;
+    document.body.dataset.appPage = page;
     return () => {
+      delete document.documentElement.dataset.appRoute;
       delete document.body.dataset.appPage;
     };
-  }, []);
+  }, [pathname]);
 
   return (
     <div className="min-h-screen relative overflow-hidden">

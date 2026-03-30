@@ -191,7 +191,7 @@ export default function DraftsListPage() {
                           });
                           const j = await r.json();
                           if (r.ok && j.item?.id) {
-                            window.location.href = `/courtroom?caseId=${encodeURIComponent(j.item.id)}`;
+                            navigate(`/courtroom?caseId=${encodeURIComponent(j.item.id)}`);
                           }
                         }}
                       >

@@ -14,24 +14,24 @@
 | 路径 | 页面 | 样式 |
 |------|------|------|
 | `/` | **302** → **`/consult`**（**已定稿**；若代码仍为 `/courtroom` 则以 §7.4 为准改造） | — |
-| `/consult` | 法律咨询对话（规划中；对话结束 → 跳转 **`/drafts/:id`**） | 拟：`court-shared.css` + `app-rail.css` + 页内样式 |
-| **`/drafts`** / **`/drafts/:id`** | **整理稿库列表 + 单稿编辑**（独立路由，与 §7.4 一致） | 同上 |
-| **`/matters`** | **「我的纠纷」**：双 Tab **整理稿 \| 案件**（规划中）；**案件** Tab：**列表与详情同一页**，选中案用 **`?tab=cases&caseId=`**（详见 §7.4「案件列表与详情 URL」） | 同上 |
+| `/consult` | 法律咨询对话（左侧会话历史栏 + 右侧主会话；支持新建/归档/恢复会话与对话内发送文件；咨询结束后生成 **案件详情 + 开庭备庭稿** 并跳转 **`/drafts/:id`**） | 拟：`court-shared.css` + `app-rail.css` + 页内样式 |
+| **`/drafts`** / **`/drafts/:id`** | **案情整理工作台**：编辑 `案件详情` 与 `开庭备庭稿`，并可创建/更新仲裁案件 | 同上 |
+| **`/matters`** | **「我的纠纷」**：双 Tab **案件详情/备庭稿 \| 仲裁案件**；仲裁案件 Tab 同页支持详情与最近场次信息 | 同上 |
 | `/cases` | **计划** **302 → `/matters?tab=cases`**（无 `caseId` 时）；若路径含 **`/cases/:caseId`**（旧详情），**302 → `/matters?tab=cases&caseId=`** | `court-shared.css` + `app-rail.css` + `cases.css` |
-| `/courtroom` | 庭审大厅（`index.html`） | `court-shared.css` + `app-rail.css` + `courtroom.css` |
-| `/review` | 庭审归档（`review.html`；**已合并**原战例索引能力） | `court-shared.css` + `app-rail.css` + `review.css` |
+| `/courtroom` | 仲裁庭模拟大厅：基于 `案件详情 + 开庭备庭稿` 开庭，若无真实答辩则使用预测抗辩兜底 | `court-shared.css` + `app-rail.css` + `courtroom.css` |
+| `/review` | 复盘归档：按 `开庭场次` 归档展示庭后结果 | `court-shared.css` + `app-rail.css` + `review.css` |
 | `/warcases` | **302 → `/review`**（保留 query）；旧独立页已弃用 | — |
 | `/cases/new` | 新建案件（`cases-new.html`）；**次要兼容**，见 §1.2 | 同上 |
 | **`/prompt-context`** | **上下文注入 + Prompt 编辑** **同一页**（已定稿）；侧栏 **与庭审/咨询同级** 单独入口链至此（§7.4）；与 PRD §13.5 一致 | 拟：同站 parchment + `app-rail` |
 | **`/settings`** | **设置**（[page-designs/settings.md](page-designs/settings.md)）：壳层入口；侧栏折叠见 `app-shell` / `app-rail`；**链至** `/prompt-context`；**不** 在 `data-model` 未定稿前增加持久化字段 | 拟：`court-shared.css` + `app-rail.css` + 页内样式 |
-| **稿库 API（规划中）** | 卷宗整理稿 **CRUD**；持久化如 `data/brief-drafts.json`；庭审 **从稿库选稿** 见 MVP §1.2 | — |
+| **案情整理 API（规划中）** | `案件详情` / `开庭备庭稿` **CRUD**；旧 `brief-drafts.json` 仅作为迁移层保留 | — |
 | **`POST /api/consult/stream`（建议名）** | 法律咨询 **SSE 流式**（已定稿，与 `trial/stream` 同类）；事件形状以实现为准 | — |
 | **治理持久化（已定稿）** | **`data/context-library.json`**（上下文卡片）+ **`data/prompt-profile.json`**（Prompt 与版本元数据）；供 **`/prompt-context`** 读写，见 MVP §7.4 | — |
 | `GET /api/cases` / `GET /api/cases?id=` / `POST /api/cases` | 案件 JSON，持久化 `data/cases.json`（见 `.gitignore`） | — |
 
 法律咨询首版验收与头脑风暴见 [brainstorm-legal-expert-product.md](brainstorm-legal-expert-product.md)、[plaintiff-defendant-evolution-mvp.md](plaintiff-defendant-evolution-mvp.md) §7.4（2026-03-28）。
 
-**`/matters` 查询参数（已定稿）**：`tab=` `drafts` \| `cases`；**案件 Tab** 下列表 + 详情同页时加 **`caseId=`** 指当前选中案件（深链、刷新恢复状态）。整理稿 Tab 若需深链可另定 `briefId=`（以实现为准）。
+**`/matters` 查询参数（已定稿）**：`tab=` `profiles` \| `cases`；**案件 Tab** 下列表 + 详情同页时加 **`caseId=`** 指当前选中案件（深链、刷新恢复状态）。`profiles` Tab 若需深链可另定 `profileId=` 或 `prepId=`（以实现为准）。
 
 静态资源通过 `GET /{path}` 读项目根目录文件，故 `/css/*`、`/js/*` 可直接访问。
 

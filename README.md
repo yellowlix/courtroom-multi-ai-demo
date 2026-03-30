@@ -55,7 +55,7 @@ npm run build:client
 
 **本地双终端开发（推荐）**：终端 A `npm start`（`server.js`，默认 3000）；终端 B `npm run dev:client`（Vite，默认 5173，并将 `/api`、`/css`、`/js` 代理到 3000）。日常改 UI 用 **http://localhost:5173**。
 
-**与旧版静态页并存（迁移期）**：**`/courtroom`**（`index.html` 庭审大厅）、**`/review`**（`review.html` 归档）仍由服务端直接提供；**`/cases`**、**`/warcases`** 分别 **302** 到 **`/matters?tab=cases`**、**`/review`**（见 [docs/frontend-routing-styles.md](docs/frontend-routing-styles.md)）。后续可将庭审迁入同一 `AppShell`，仅替换主内容区。
+**当前路由实现**：`/consult`、`/matters`、`/drafts`、`/prompt-context`、`/settings`、`/courtroom`、`/review` 已统一由 `client/dist` 的 SPA 承载；`server.js` 负责托管构建产物与 API。`/cases`、`/warcases` 会分别重定向到 `/matters?tab=cases`、`/review`（见 [docs/frontend-routing-styles.md](docs/frontend-routing-styles.md)）。
 
 **后续 API（规划中，见 [docs/data-model.md](docs/data-model.md)）**：案件 **`/api/cases`** 已就绪；整理稿 **`brief-drafts`**、咨询 **`POST /api/consult/stream`（SSE）**、上下文 **`context-library.json` / `prompt-profile.json`** 等按 MVP 分阶段接入。
 

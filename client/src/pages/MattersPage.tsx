@@ -178,7 +178,7 @@ export default function MattersPage() {
                     进入庭审
                   </a>
                   <Link
-                    to="/review"
+                    to={`/review?caseId=${encodeURIComponent(selected.id)}`}
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[rgba(56,31,16,0.12)] text-ink text-xs font-bold hover:bg-white/40"
                   >
                     <iconify-icon icon="lucide:archive" />

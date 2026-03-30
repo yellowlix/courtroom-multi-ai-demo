@@ -31,6 +31,9 @@ export function getBreadcrumbDisplay(pathname: string, search: string): { title:
   if (pathname === "/settings") {
     return { title: "设置", pathDisplay: "/settings" };
   }
+  if (pathname === "/cases/new") {
+    return { title: "我的纠纷 > 新建案件", pathDisplay: "/cases/new" };
+  }
   if (pathname === "/courtroom") {
     return { title: "庭审大厅", pathDisplay: "/courtroom" };
   }

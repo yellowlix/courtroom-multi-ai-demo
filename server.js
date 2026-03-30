@@ -252,6 +252,155 @@ function writeBriefDraftsToDisk(items) {
   fs.renameSync(tmpPath, BRIEF_DRAFTS_FILE);
 }
 
+function clampString(value, max = 0) {
+  const text = String(value || "");
+  return max > 0 ? text.slice(0, max) : text;
+}
+
+function guessConsultTitle(messages, explicitTitle) {
+  const title = String(explicitTitle || "").trim();
+  if (title) {
+    return title.slice(0, 80);
+  }
+  const firstUser = Array.isArray(messages) ? messages.find((item) => item && item.role === "user") : null;
+  const firstText = String(firstUser?.content || "").replace(/\s+/g, " ").trim();
+  if (firstText) {
+    return firstText.slice(0, 28);
+  }
+  const firstAttachment = firstUser?.attachments?.find((item) => item && item.fileName);
+  if (firstAttachment?.fileName) {
+    return String(firstAttachment.fileName).slice(0, 28);
+  }
+  return "新咨询";
+}
+
+function normalizeConsultAttachment(item, index = 0) {
+  if (!item || typeof item !== "object") return null;
+  const fileName = clampString(item.fileName || item.name || `文件 ${index + 1}`, 200).trim() || `文件 ${index + 1}`;
+  const mimeType = clampString(item.mimeType || item.type || "", 120).trim();
+  const kind = clampString(item.kind || (mimeType.startsWith("text/") ? "text" : "file"), 40).trim() || "file";
+  const size = Number.isFinite(Number(item.size)) && Number(item.size) >= 0 ? Number(item.size) : 0;
+  const textContent = clampString(item.textContent || item.text || "", 12000).trim();
+  return {
+    id: clampString(item.id || `${Date.now()}_${index}`, 80).trim() || `${Date.now()}_${index}`,
+    fileName,
+    mimeType,
+    size,
+    kind,
+    textContent
+  };
+}
+
+function normalizeConsultMessage(item, index = 0) {
+  if (!item || typeof item !== "object") return null;
+  const role = item.role === "assistant" ? "assistant" : "user";
+  const content = clampString(item.content || "", 24000).trim();
+  const attachments =
+    role === "user" && Array.isArray(item.attachments)
+      ? item.attachments
+          .map((attachment, attachmentIndex) => normalizeConsultAttachment(attachment, attachmentIndex))
+          .filter(Boolean)
+      : [];
+  if (!content && attachments.length === 0) {
+    return null;
+  }
+  return {
+    role,
+    content,
+    attachments,
+    createdAt: clampString(item.createdAt || "", 64).trim() || new Date().toISOString(),
+    id: clampString(item.id || `${Date.now()}_${index}`, 80).trim() || `${Date.now()}_${index}`
+  };
+}
+
+function buildConsultPreview(message) {
+  if (!message) return "";
+  const text = String(message.content || "").replace(/\s+/g, " ").trim();
+  if (text) {
+    return text.slice(0, 80);
+  }
+  const attachments = Array.isArray(message.attachments) ? message.attachments : [];
+  if (attachments.length > 0) {
+    const lead = attachments[0]?.fileName ? `已上传 ${attachments[0].fileName}` : `已上传 ${attachments.length} 个文件`;
+    return lead.slice(0, 80);
+  }
+  return "";
+}
+
+function normalizeConsultSession(item) {
+  const fallbackNow = new Date().toISOString();
+  const messages = Array.isArray(item?.messages)
+    ? item.messages.map((message, index) => normalizeConsultMessage(message, index)).filter(Boolean)
+    : [];
+  const createdAt = clampString(item?.createdAt || "", 64).trim() || messages[0]?.createdAt || fallbackNow;
+  const updatedAt =
+    clampString(item?.updatedAt || "", 64).trim() ||
+    messages[messages.length - 1]?.createdAt ||
+    createdAt ||
+    fallbackNow;
+  return {
+    id:
+      clampString(item?.id || `consult_${Date.now()}_${Math.random().toString(16).slice(2, 10)}`, 120).trim() ||
+      `consult_${Date.now()}_${Math.random().toString(16).slice(2, 10)}`,
+    title: guessConsultTitle(messages, item?.title),
+    archived: Boolean(item?.archived),
+    briefId: clampString(item?.briefId || "", 120).trim(),
+    createdAt,
+    updatedAt,
+    messages
+  };
+}
+
+function summarizeConsultSession(item) {
+  const normalized = normalizeConsultSession(item);
+  const lastMessage = normalized.messages[normalized.messages.length - 1] || null;
+  return {
+    id: normalized.id,
+    title: normalized.title,
+    archived: normalized.archived,
+    briefId: normalized.briefId,
+    createdAt: normalized.createdAt,
+    updatedAt: normalized.updatedAt,
+    messageCount: normalized.messages.length,
+    lastMessagePreview: buildConsultPreview(lastMessage),
+    lastActor: lastMessage?.role || ""
+  };
+}
+
+function buildConsultUserMessageForModel(message) {
+  const parts = [];
+  const text = String(message?.content || "").trim();
+  const attachments = Array.isArray(message?.attachments) ? message.attachments : [];
+  if (text) {
+    parts.push(text);
+  }
+  if (attachments.length > 0) {
+    const attachmentBlocks = attachments.map((attachment, index) => {
+      const header = [`[文件 ${index + 1}] ${attachment.fileName}`];
+      if (attachment.mimeType) {
+        header.push(`类型: ${attachment.mimeType}`);
+      }
+      if (attachment.textContent) {
+        header.push(`正文摘录:\n${attachment.textContent}`);
+      } else {
+        header.push("正文未解析，仅提供文件名与类型。");
+      }
+      return header.join("\n");
+    });
+    parts.push(`用户上传附件：\n${attachmentBlocks.join("\n\n")}`);
+  }
+  return parts.join("\n\n").trim() || "请结合我上传的文件进行分析。";
+}
+
+function buildConsultTranscriptLine(message) {
+  const prefix = message?.role === "assistant" ? "assistant" : "user";
+  const text =
+    prefix === "assistant"
+      ? String(message?.content || "").trim()
+      : buildConsultUserMessageForModel(message);
+  return `${prefix}: ${text}`;
+}
+
 function readConsultSessionsFromDisk() {
   ensureDataDir();
   if (!fs.existsSync(CONSULT_SESSIONS_FILE)) {
@@ -260,7 +409,7 @@ function readConsultSessionsFromDisk() {
   try {
     const raw = fs.readFileSync(CONSULT_SESSIONS_FILE, "utf8");
     const data = JSON.parse(raw);
-    const items = Array.isArray(data?.items) ? data.items : [];
+    const items = Array.isArray(data?.items) ? data.items.map((item) => normalizeConsultSession(item)).filter(Boolean) : [];
     return { version: 1, items };
   } catch {
     return { version: 1, items: [] };
@@ -270,7 +419,14 @@ function readConsultSessionsFromDisk() {
 function writeConsultSessionsToDisk(items) {
   ensureDataDir();
   const tmpPath = `${CONSULT_SESSIONS_FILE}.tmp`;
-  const payload = JSON.stringify({ version: 1, items: Array.isArray(items) ? items : [] }, null, 2);
+  const payload = JSON.stringify(
+    {
+      version: 1,
+      items: Array.isArray(items) ? items.map((item) => normalizeConsultSession(item)).filter(Boolean) : []
+    },
+    null,
+    2
+  );
   fs.writeFileSync(tmpPath, payload, "utf8");
   fs.renameSync(tmpPath, CONSULT_SESSIONS_FILE);
 }
@@ -612,17 +768,22 @@ function handleDeleteBriefDraft(request, response) {
 function handleGetConsultSessions(request, response) {
   const requestUrl = new URL(request.url, `http://${request.headers.host}`);
   const id = requestUrl.searchParams.get("id");
+  const includeArchived = requestUrl.searchParams.get("includeArchived") === "1";
+  const { items } = readConsultSessionsFromDisk();
   if (!id) {
-    sendJson(response, 400, { error: "id query required." });
+    const list = items
+      .filter((item) => includeArchived || !item.archived)
+      .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")))
+      .map((item) => summarizeConsultSession(item));
+    sendJson(response, 200, { items: list });
     return;
   }
-  const { items } = readConsultSessionsFromDisk();
   const item = items.find((x) => x && x.id === id);
   if (!item) {
     sendJson(response, 404, { error: "Consult session not found." });
     return;
   }
-  sendJson(response, 200, { item });
+  sendJson(response, 200, { item: normalizeConsultSession(item) });
 }
 
 function handlePostConsultSessionCreate(request, response) {
@@ -634,17 +795,49 @@ function handlePostConsultSessionCreate(request, response) {
       }
       const id = `consult_${Date.now()}_${Math.random().toString(16).slice(2, 10)}`;
       const now = new Date().toISOString();
-      const item = {
+      const item = normalizeConsultSession({
         id,
+        title: String(body.title || "").trim() || "新咨询",
+        archived: false,
         messages: [],
         briefId: "",
         createdAt: now,
         updatedAt: now
-      };
+      });
       const current = readConsultSessionsFromDisk();
-      current.items.push(item);
+      current.items = [item, ...current.items.filter((session) => session && session.id !== id)];
       writeConsultSessionsToDisk(current.items);
       sendJson(response, 201, { ok: true, item });
+    })
+    .catch(() => {
+      sendJson(response, 400, { error: "Invalid JSON body." });
+    });
+}
+
+function handlePutConsultSession(request, response) {
+  readRequestBody(request)
+    .then((body) => {
+      const id = String(body.id || "").trim();
+      if (!id) {
+        sendJson(response, 400, { error: "id is required." });
+        return;
+      }
+      const current = readConsultSessionsFromDisk();
+      const index = current.items.findIndex((item) => item && item.id === id);
+      if (index === -1) {
+        sendJson(response, 404, { error: "Consult session not found." });
+        return;
+      }
+      const prev = current.items[index];
+      const next = normalizeConsultSession({
+        ...prev,
+        title: body.title !== undefined ? String(body.title || "").trim() : prev.title,
+        archived: body.archived !== undefined ? Boolean(body.archived) : prev.archived,
+        updatedAt: new Date().toISOString()
+      });
+      current.items[index] = next;
+      writeConsultSessionsToDisk(current.items);
+      sendJson(response, 200, { ok: true, item: next, summary: summarizeConsultSession(next) });
     })
     .catch(() => {
       sendJson(response, 400, { error: "Invalid JSON body." });
@@ -688,8 +881,13 @@ async function handleConsultStream(request, response) {
     return;
   }
   const userMessage = String(payload.userMessage || "").trim();
-  if (!userMessage) {
-    sendJson(response, 400, { error: "userMessage is required." });
+  const attachments = Array.isArray(payload.attachments)
+    ? payload.attachments
+        .map((attachment, index) => normalizeConsultAttachment(attachment, index))
+        .filter(Boolean)
+    : [];
+  if (!userMessage && attachments.length === 0) {
+    sendJson(response, 400, { error: "userMessage or attachments is required." });
     return;
   }
   const model = String(payload.model || MODEL_FALLBACK).trim() || MODEL_FALLBACK;
@@ -699,17 +897,32 @@ async function handleConsultStream(request, response) {
   if (!session) {
     sessionId = `consult_${Date.now()}_${Math.random().toString(16).slice(2, 10)}`;
     const now = new Date().toISOString();
-    session = {
+    session = normalizeConsultSession({
       id: sessionId,
       messages: [],
       briefId: "",
+      archived: false,
       createdAt: now,
       updatedAt: now
-    };
+    });
     store.items.push(session);
   }
   const msgTime = new Date().toISOString();
-  session.messages.push({ role: "user", content: userMessage, createdAt: msgTime });
+  session.messages.push(
+    normalizeConsultMessage(
+      {
+        role: "user",
+        content: userMessage,
+        attachments,
+        createdAt: msgTime
+      },
+      session.messages.length
+    )
+  );
+  if (!String(session.title || "").trim() || String(session.title).trim() === "新咨询") {
+    session.title = guessConsultTitle(session.messages, "");
+  }
+  session.archived = false;
   session.updatedAt = msgTime;
   writeConsultSessionsToDisk(store.items);
 
@@ -717,7 +930,7 @@ async function handleConsultStream(request, response) {
     { role: "system", content: CONSULT_SYSTEM_PROMPT },
     ...session.messages.map((m) => ({
       role: m.role === "user" ? "user" : "assistant",
-      content: m.content
+      content: m.role === "user" ? buildConsultUserMessageForModel(m) : m.content
     }))
   ];
 
@@ -738,11 +951,16 @@ async function handleConsultStream(request, response) {
     const st = readConsultSessionsFromDisk();
     const sess = st.items.find((s) => s && s.id === sessionId);
     if (sess) {
-      sess.messages.push({
-        role: "assistant",
-        content: assistantText,
-        createdAt: new Date().toISOString()
-      });
+      sess.messages.push(
+        normalizeConsultMessage(
+          {
+            role: "assistant",
+            content: assistantText,
+            createdAt: new Date().toISOString()
+          },
+          sess.messages.length
+        )
+      );
       sess.updatedAt = new Date().toISOString();
       writeConsultSessionsToDisk(st.items);
     }
@@ -836,7 +1054,7 @@ async function handlePostBriefDraftFromConsult(request, response) {
     return;
   }
   const transcript = session.messages
-    .map((m) => `${m.role}: ${m.content}`)
+    .map((m) => buildConsultTranscriptLine(m))
     .join("\n\n");
   if (!transcript.trim()) {
     sendJson(response, 400, { error: "Session has no messages." });
@@ -1730,6 +1948,11 @@ const server = http.createServer(async (request, response) => {
 
   if (request.method === "POST" && pathname === "/api/consult/sessions") {
     handlePostConsultSessionCreate(request, response);
+    return;
+  }
+
+  if (request.method === "PUT" && pathname === "/api/consult/sessions") {
+    handlePutConsultSession(request, response);
     return;
   }
 

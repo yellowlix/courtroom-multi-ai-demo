@@ -1,19 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useTopBarActions } from "../context/topBarActions";
 import {
+  LOCALE_STORAGE_KEY,
   MODEL_DEFAULT,
-  phaseDefinitions,
-  plannedRounds,
-  readLocaleFromStorage,
-  readModelFromStorage,
+  MODEL_STORAGE_KEY,
   REVIEW_ARCHIVE_STORAGE_KEY,
   REVIEW_STORAGE_KEY,
+  phaseDefinitions,
+  plannedRounds,
   samplesEn,
   samplesZh,
 } from "../lib/courtroomConstants";
-import { getProfileSnapshot, loadGrowthStore, recordGrowthSnapshot, type GrowthStore } from "../lib/courtroomGrowth";
-import { buildReviewSnapshot, type ReviewSnapshot, type TranscriptItem, type UiLocale } from "../lib/reviewSnapshot";
+import {
+  getProfileSnapshot,
+  loadGrowthStore,
+  recordGrowthSnapshot,
+  type GrowthStore,
+} from "../lib/courtroomGrowth";
+import {
+  buildReviewSnapshot,
+  type ReviewSnapshot,
+  type TranscriptItem,
+  type UiLocale,
+} from "../lib/reviewSnapshot";
 import { parseSseEvents } from "../lib/trialSse";
 
 type AgentPayload = {
@@ -34,7 +44,6 @@ type AgentPayload = {
 
 type CardPhase = "placeholder" | "streaming" | "done";
 
-/** 与 `docs/data-model.md` Case、`GET /api/cases?id=` 对齐 */
 type CaseRecord = {
   id: string;
   title: string;
@@ -48,78 +57,103 @@ type CaseRecord = {
   briefId?: string;
 };
 
-function formatCaseDate(iso: string, zh: boolean): string {
+type SeatKey = "plaintiff" | "bench" | "defendant";
+
+type EvidenceItem = {
+  id: string;
+  label: string;
+};
+
+const seatCopy: Record<
+  SeatKey,
+  {
+    zh: { title: string; role: string; note: string; icon: string };
+    en: { title: string; role: string; note: string; icon: string };
+  }
+> = {
+  plaintiff: {
+    zh: { title: "原告席", role: "申请人 / 原告律师", note: "先提出主张、证据与责任框架。", icon: "lucide:badge-alert" },
+    en: { title: "Plaintiff seat", role: "Claimant / plaintiff counsel", note: "Frames the claim, facts, and theory first.", icon: "lucide:badge-alert" },
+  },
+  bench: {
+    zh: { title: "法官席", role: "法官 Agent", note: "负责争点确认、追问与裁判归纳。", icon: "lucide:landmark" },
+    en: { title: "Bench", role: "Judge agent", note: "Frames issues, asks follow-up questions, and summarizes the ruling.", icon: "lucide:landmark" },
+  },
+  defendant: {
+    zh: { title: "被告席", role: "被申请人 / 被告律师", note: "围绕漏洞、抗辩和责任边界反击。", icon: "lucide:shield" },
+    en: { title: "Defendant seat", role: "Respondent / defense counsel", note: "Pushes on weaknesses, defenses, and liability scope.", icon: "lucide:shield" },
+  },
+};
+
+const roundLabels: Record<string, string> = {
+  claim: "主张",
+  evidence: "证据",
+  attack: "攻击点",
+  response: "回应点",
+  followUp: "法官追问",
+  stageNote: "阶段性判断",
+  issueClose: "争点收束",
+};
+
+function formatCaseDate(iso: string, locale: UiLocale): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(zh ? "zh-CN" : "en-US");
+  return d.toLocaleString(locale === "en" ? "en-US" : "zh-CN");
 }
 
-function sideBadge(column: "plaintiff" | "bench" | "defendant", zh: boolean): string {
-  if (column === "plaintiff") return zh ? "原告方" : "Plaintiff";
-  if (column === "defendant") return zh ? "被告方" : "Defendant";
-  return zh ? "法官" : "Judge";
-}
-
-function CaseFieldBlock({ label, value }: { label: string; value: string }) {
-  const v = String(value || "").trim();
-  if (!v) return null;
-  return (
-    <div className="rounded-[16px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,248,235,0.45)] p-3">
-      <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#a78342] mb-1.5">{label}</div>
-      <div className="text-[13px] leading-6 text-[#26170f] whitespace-pre-wrap">{v}</div>
-    </div>
-  );
-}
-
-function getPreviewText(content: string): string {
-  const normalized = String(content || "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+function previewText(content: string, limit = 220): string {
+  const normalized = String(content || "").replace(/\n{3,}/g, "\n\n").trim();
   if (!normalized) return "";
-  const preview = normalized.slice(0, 220);
-  return normalized.length > 220 ? `${preview.trimEnd()}...` : preview;
+  if (normalized.length <= limit) return normalized;
+  return `${normalized.slice(0, limit).trimEnd()}…`;
 }
 
-function getToneClass(agentName: string, verdict?: boolean): string {
-  if (verdict) return "tone-bench tone-verdict";
-  if (agentName.includes("Plaintiff")) return "tone-plaintiff";
-  if (agentName.includes("Defendant")) return "tone-defendant";
-  return "tone-bench";
+function splitFragments(text: string, limit = 6): string[] {
+  return Array.from(
+    new Set(
+      String(text || "")
+        .split(/[\n；;。！？!?、]/)
+        .map((item) => item.trim())
+        .filter((item) => item.length >= 4)
+    )
+  ).slice(0, limit);
 }
 
-function RoundBlocks({ blocks }: { blocks: Record<string, string | undefined> | undefined }) {
-  if (!blocks) return null;
-  const core: [string, string | undefined][] = [
-    ["主张", blocks.claim],
-    ["证据", blocks.evidence],
-    ["攻击点", blocks.attack],
-    ["回应点", blocks.response],
+function buildEvidenceItems(loadedCase: CaseRecord | null, caseText: string, locale: UiLocale): EvidenceItem[] {
+  const source = [loadedCase?.evidenceNotes, loadedCase?.summary, caseText].filter(Boolean).join("\n");
+  const fragments = splitFragments(source, 8);
+  if (fragments.length) {
+    return fragments.map((label, index) => ({ id: `e-${index}`, label }));
+  }
+  const fallback =
+    locale === "en"
+      ? ["Contract file", "Delivery records", "Chat logs", "Payment proof"]
+      : ["合同文本", "交付记录", "聊天记录", "付款凭证"];
+  return fallback.map((label, index) => ({ id: `e-fallback-${index}`, label }));
+}
+
+function buildIssueItems(loadedCase: CaseRecord | null, caseText: string, locale: UiLocale): string[] {
+  const candidates = [
+    ...splitFragments(loadedCase?.summary || "", 3),
+    ...splitFragments(loadedCase?.plaintiffClaim || "", 3),
+    ...splitFragments(loadedCase?.defendantDirection || "", 3),
+    ...splitFragments(caseText, 3),
   ];
-  const extra: [string, string | undefined][] = [
-    ["追问", blocks.followUp],
-    ["阶段性判断", blocks.stageNote],
-    ["争点收束", blocks.issueClose],
-  ];
-  return (
-    <div className="round-blocks-grid">
-      {core.map(([label, val]) =>
-        val ? (
-          <section key={label} className="round-block">
-            <div className="round-block-label">{label}</div>
-            <div className="round-block-body whitespace-pre-wrap">{val}</div>
-          </section>
-        ) : null
-      )}
-      {extra.map(([label, val]) =>
-        val ? (
-          <section key={label} className="round-block round-block--judge">
-            <div className="round-block-label">{label}</div>
-            <div className="round-block-body whitespace-pre-wrap">{val}</div>
-          </section>
-        ) : null
-      )}
-    </div>
-  );
+  const unique = Array.from(new Set(candidates)).slice(0, 4);
+  if (unique.length) return unique;
+  return locale === "en"
+    ? ["Issue framing will appear here after materials are loaded."]
+    : ["加载案情后，这里会展示本案争点摘要。"];
+}
+
+function readLocaleFromStorage(): UiLocale {
+  if (typeof localStorage === "undefined") return "zh";
+  return localStorage.getItem(LOCALE_STORAGE_KEY) === "en" ? "en" : "zh";
+}
+
+function readModelFromStorage(): string {
+  if (typeof localStorage === "undefined") return MODEL_DEFAULT;
+  return localStorage.getItem(MODEL_STORAGE_KEY)?.trim() || MODEL_DEFAULT;
 }
 
 function loadReviewArchiveIds(): boolean {
@@ -144,7 +178,7 @@ function persistReview(entry: ReviewSnapshot) {
   } catch {
     prev = [];
   }
-  const next = [entry, ...prev.filter((x) => x?.id !== entry.id)]
+  const next = [entry, ...prev.filter((item) => item?.id !== entry.id)]
     .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
     .slice(0, 36);
   localStorage.setItem(REVIEW_ARCHIVE_STORAGE_KEY, JSON.stringify(next));
@@ -155,167 +189,243 @@ function persistReview(entry: ReviewSnapshot) {
   }).catch(() => {});
 }
 
+function sideBadge(column: SeatKey, locale: UiLocale): string {
+  if (locale === "en") {
+    if (column === "plaintiff") return "Plaintiff";
+    if (column === "defendant") return "Defendant";
+    return "Judge";
+  }
+  if (column === "plaintiff") return "原告";
+  if (column === "defendant") return "被告";
+  return "法官";
+}
+
+function toneClasses(column: SeatKey, active: boolean): string {
+  if (column === "plaintiff") {
+    return active
+      ? "border-[#8f2323]/45 bg-[linear-gradient(180deg,rgba(143,35,35,0.14),rgba(255,250,240,0.9))] shadow-[0_18px_40px_rgba(143,35,35,0.14)]"
+      : "border-[#8f2323]/16 bg-[rgba(255,248,245,0.72)]";
+  }
+  if (column === "defendant") {
+    return active
+      ? "border-[#285943]/45 bg-[linear-gradient(180deg,rgba(40,89,67,0.14),rgba(255,250,240,0.9))] shadow-[0_18px_40px_rgba(40,89,67,0.14)]"
+      : "border-[#285943]/16 bg-[rgba(245,251,248,0.72)]";
+  }
+  return active
+    ? "border-[#a78342]/45 bg-[linear-gradient(180deg,rgba(167,131,66,0.18),rgba(255,250,240,0.9))] shadow-[0_18px_40px_rgba(167,131,66,0.14)]"
+    : "border-[#a78342]/18 bg-[rgba(255,249,240,0.82)]";
+}
+
+function buildRoundScore(agent: AgentPayload | null, locale: UiLocale) {
+  if (!agent) return [];
+  const blocks = agent.blocks || {};
+  const blockCount = Object.values(blocks).filter((value) => String(value || "").trim()).length;
+  const ctxCount = Number(agent.prompts?.contextCount || 0);
+  const promptTrace = agent.prompts?.systemPrompt || agent.prompts?.userPrompt ? 66 : 18;
+  const evidencePresence = blocks.evidence ? 90 : 32;
+  const attackPresence = blocks.attack ? 84 : 28;
+  const responsePresence = blocks.response ? 84 : 28;
+  const followUpPresence = blocks.followUp || blocks.stageNote || blocks.issueClose ? 88 : 36;
+  const structureScore = Math.min(100, 24 + blockCount * 12);
+  const contextScore = Math.min(100, promptTrace + ctxCount * 10);
+  const pressureScore = Math.min(
+    100,
+    Math.round((evidencePresence + attackPresence + responsePresence + followUpPresence) / 4)
+  );
+  return locale === "en"
+    ? [
+        { label: "Structure", note: "How much of the five-block courtroom shape is present.", value: structureScore },
+        { label: "Pressure", note: "How strongly this round pushes attack, rebuttal, and judicial follow-up.", value: pressureScore },
+        { label: "Traceability", note: "How visible the prompt chain and inherited context remain.", value: contextScore },
+      ]
+    : [
+        { label: "结构完整度", note: "是否形成主张、证据、攻击、回应、追问的法庭轮次形状。", value: structureScore },
+        { label: "攻防强度", note: "是否体现证据支撑、攻击、回应与法官追问。", value: pressureScore },
+        { label: "可追溯性", note: "本轮提示链与继承上下文是否足够可见。", value: contextScore },
+      ];
+}
+
+function MetricBar({ label, note, value }: { label: string; note: string; value: number }) {
+  return (
+    <div className="rounded-[18px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.62)] px-4 py-3">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <span className="text-[12px] font-bold text-ink">{label}</span>
+        <span className="text-[11px] font-mono text-[#8f2323]">{value}</span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-[rgba(167,131,66,0.12)]">
+        <div
+          className="h-full rounded-full bg-[linear-gradient(90deg,#a78342,#8f2323)]"
+          style={{ width: `${value}%` }}
+        />
+      </div>
+      <p className="mt-2 text-[11px] leading-5 text-muted">{note}</p>
+    </div>
+  );
+}
+
+function RoundBlock({ label, value, accent }: { label: string; value: string; accent: string }) {
+  return (
+    <section className="rounded-[18px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.72)] p-4">
+      <div className="mb-2 flex items-center gap-2">
+        <span className={`h-2 w-2 rounded-full ${accent}`} aria-hidden />
+        <h4 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">{label}</h4>
+      </div>
+      <p className="whitespace-pre-wrap text-[13px] leading-6 text-ink">{value}</p>
+    </section>
+  );
+}
+
+function buildCaseTextFromFields(item: CaseRecord): string {
+  const parts = [
+    item.summary ? `【案情摘要】\n${item.summary}` : "",
+    item.plaintiffClaim ? `【申请人请求】\n${item.plaintiffClaim}` : "",
+    item.defendantDirection ? `【被申请人答辩方向】\n${item.defendantDirection}` : "",
+    item.evidenceNotes ? `【证据材料】\n${item.evidenceNotes}` : "",
+  ].filter(Boolean);
+  return parts.join("\n\n").trim();
+}
+
 export default function CourtroomPage() {
   const { setActions } = useTopBarActions();
   const [searchParams] = useSearchParams();
-  const location = useLocation();
   const caseIdParam = searchParams.get("caseId");
 
   const [locale, setLocale] = useState<UiLocale>(() => readLocaleFromStorage());
   const [model, setModel] = useState(() => readModelFromStorage());
   const [caseText, setCaseText] = useState("");
-  const [courtCaseId, setCourtCaseId] = useState<string | null>(caseIdParam);
   const [loadedCase, setLoadedCase] = useState<CaseRecord | null>(null);
   const [caseLoadState, setCaseLoadState] = useState<"idle" | "loading" | "ok" | "notfound" | "error">("idle");
   const [growthStore, setGrowthStore] = useState<GrowthStore>(() => loadGrowthStore());
   const [running, setRunning] = useState(false);
-  const [statusMessage, setStatusMessage] = useState("法庭待命中。点击「开始庭审」后，原告与被告会围绕同一争点依次攻防，法官最后归纳裁判方向。");
+  const [statusMessage, setStatusMessage] = useState("法庭待命中。请先确认卷宗与证据，再开始本轮模拟庭审。");
   const [statusTone, setStatusTone] = useState<"neutral" | "success" | "error">("neutral");
   const [currentPhaseOrder, setCurrentPhaseOrder] = useState(0);
   const [agents, setAgents] = useState<Record<string, AgentPayload>>({});
   const [cardPhase, setCardPhase] = useState<Record<string, CardPhase>>({});
-  const [boardStarted, setBoardStarted] = useState(false);
   const [selectedAgentName, setSelectedAgentName] = useState<string | null>(null);
-  const [inspectorTab, setInspectorTab] = useState<"dossier" | "growth" | "prompt-chain">("dossier");
+  const [inspectorTab, setInspectorTab] = useState<"dossier" | "growth" | "prompts" | "score">("dossier");
   const [hasArchive, setHasArchive] = useState(loadReviewArchiveIds);
+  const [selectedEvidenceIds, setSelectedEvidenceIds] = useState<string[]>([]);
 
   const en = locale === "en";
-
   const samples = useMemo(() => (en ? samplesEn : samplesZh), [en]);
 
   useEffect(() => {
-    const id = searchParams.get("caseId");
-    if (id) setCourtCaseId(id);
+    setLocale(readLocaleFromStorage());
+    setModel(readModelFromStorage());
   }, [searchParams]);
 
   useEffect(() => {
-    const caseId = searchParams.get("caseId");
-    if (!caseId) {
+    if (!caseIdParam) {
       setLoadedCase(null);
       setCaseLoadState("idle");
       return;
     }
+
     setCaseLoadState("loading");
-    fetch(`/api/cases?id=${encodeURIComponent(caseId)}`)
-      .then(async (r) => {
-        if (r.status === 404) {
+    fetch(`/api/cases?id=${encodeURIComponent(caseIdParam)}`)
+      .then(async (response) => {
+        if (response.status === 404) {
           setLoadedCase(null);
           setCaseLoadState("notfound");
-          setStatusMessage(en ? "Case not found for this id." : "未找到该 caseId 对应的案件。");
           setStatusTone("error");
+          setStatusMessage(en ? "Case not found for this link." : "未找到该案件，请重新从“我的纠纷”进入。");
           return;
         }
-        if (!r.ok) throw new Error(String(r.status));
-        const data = (await r.json()) as { item?: CaseRecord };
-        const item = data?.item;
-        if (!item?.id) {
-          setLoadedCase(null);
-          setCaseLoadState("error");
-          return;
-        }
-        setLoadedCase(item);
+        if (!response.ok) throw new Error(String(response.status));
+        const data = (await response.json()) as { item?: CaseRecord };
+        if (!data.item?.id) throw new Error("invalid-case");
+        setLoadedCase(data.item);
+        setCaseText(String(data.item.caseText || buildCaseTextFromFields(data.item) || ""));
         setCaseLoadState("ok");
-        setCaseText(String(item.caseText || ""));
-        setStatusMessage(en ? `Loaded case: ${item.title || item.id}` : `已载入案件：${item.title || item.id}`);
         setStatusTone("success");
+        setStatusMessage(
+          en ? `Case loaded: ${data.item.title || data.item.id}` : `已载入案件：${data.item.title || data.item.id}`
+        );
       })
       .catch(() => {
         setLoadedCase(null);
         setCaseLoadState("error");
-        setStatusMessage(en ? "Failed to load case." : "案件加载失败，请稍后重试。");
         setStatusTone("error");
+        setStatusMessage(en ? "Failed to load case information." : "案件加载失败，请稍后重试。");
       });
-  }, [searchParams, en]);
+  }, [caseIdParam, en]);
+
+  const evidenceItems = useMemo(() => buildEvidenceItems(loadedCase, caseText, locale), [loadedCase, caseText, locale]);
+  const issueItems = useMemo(() => buildIssueItems(loadedCase, caseText, locale), [loadedCase, caseText, locale]);
 
   useEffect(() => {
-    document.documentElement.lang = locale === "en" ? "en" : "zh-CN";
-  }, [locale]);
+    setSelectedEvidenceIds(evidenceItems.slice(0, 2).map((item) => item.id));
+  }, [evidenceItems]);
+
+  const toggleEvidence = useCallback((id: string) => {
+    setSelectedEvidenceIds((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+    );
+  }, []);
 
   useEffect(() => {
-    if (location.pathname !== "/courtroom") return;
-    setLocale(readLocaleFromStorage());
-    setModel(readModelFromStorage());
-  }, [location.pathname]);
-
-  const getPhaseTitle = useCallback(
-    (order: number) => {
-      const d = phaseDefinitions.find((p) => p.order === order);
-      if (!d) return "";
-      return en ? d.phaseEn : d.phase;
-    },
-    [en]
-  );
-
-  const getPhaseHint = useCallback(
-    (order: number) => {
-      const d = phaseDefinitions.find((p) => p.order === order);
-      if (!d) return "";
-      return en ? d.hintEn : d.hint;
-    },
-    [en]
-  );
-
-  const phaseMeta = useMemo(() => {
-    if (!currentPhaseOrder) {
-      return {
-        title: en ? "Awaiting Hearing" : "等待开庭",
-        hint: en
-          ? "Labor-style sequence: opening → defense → issues → evidence → legal debate → bench ruling (simulated). One column, in order."
-          : "劳动仲裁式流程：原告主张 → 被告答辩 → 争点确认 → 举证质证 → 法律辩论 → 法官裁判（模拟）。下方单列按序推进，不再分三列占位。",
-      };
-    }
-    const phase = phaseDefinitions.find((p) => p.order === currentPhaseOrder);
-    if (!phase) {
-      return {
-        title: en ? "Hearing Complete" : "庭审完成",
-        hint: en
-          ? "All adversarial rounds have finished. Use the right dossier tabs to inspect output, growth, and prompt lineage."
-          : "本场攻防、法官归纳和成长快照已经归档，可在右侧卷宗中回看。",
-      };
-    }
-    return { title: getPhaseTitle(phase.order), hint: getPhaseHint(phase.order) };
-  }, [currentPhaseOrder, en, getPhaseHint, getPhaseTitle]);
-
-  const phaseBarPct = (Math.max(currentPhaseOrder, 0) / phaseDefinitions.length) * 100;
+    const archiveTarget = caseIdParam ? `/review?caseId=${encodeURIComponent(caseIdParam)}` : "/review";
+    setActions(
+      <div className="flex items-center gap-2">
+        <Link
+          to="/settings"
+          className="inline-flex items-center gap-2 rounded-full border border-[rgba(56,31,16,0.12)] bg-white/55 px-4 py-2 text-[12px] font-bold text-ink hover:bg-white"
+        >
+          <iconify-icon icon="lucide:settings-2" />
+          {en ? "Settings" : "设置"}
+        </Link>
+        <Link
+          to={archiveTarget}
+          className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-[12px] font-bold text-white shadow-md hover:opacity-95"
+        >
+          <iconify-icon icon="lucide:archive" />
+          {en ? "Archive" : "查看归档"}
+        </Link>
+      </div>
+    );
+    return () => setActions(null);
+  }, [caseIdParam, en, setActions]);
 
   const cycleSample = useCallback(() => {
-    const cur = caseText.trim();
-    let idx = samples.indexOf(cur);
-    if (idx < 0) idx = -1;
-    const next = idx === -1 ? 0 : (idx + 1) % samples.length;
+    const current = caseText.trim();
+    let index = samples.indexOf(current);
+    if (index < 0) index = -1;
+    const next = index === -1 ? 0 : (index + 1) % samples.length;
     setCaseText(samples[next]);
-  }, [caseText, samples]);
+    setLoadedCase(null);
+    setCaseLoadState("idle");
+    setStatusTone("neutral");
+    setStatusMessage(en ? "Loaded a sample docket for a quick rehearsal." : "已载入一份示例卷宗，可直接开始模拟庭审。");
+  }, [caseText, en, samples]);
 
   const runTrial = useCallback(async () => {
     const text = caseText.trim();
-    const m = model.trim() || MODEL_DEFAULT;
+    const chosenModel = model.trim() || MODEL_DEFAULT;
     if (!text) {
       setStatusTone("error");
-      setStatusMessage(en ? "Please add case materials before starting the hearing." : "请先填写案件材料。");
+      setStatusMessage(en ? "Add case materials before starting the hearing." : "请先填写案件材料，再开始庭审。");
       return;
     }
 
     setRunning(true);
-    setBoardStarted(true);
     setAgents({});
-    setCardPhase(
-      Object.fromEntries(plannedRounds.map((r) => [r.name, "placeholder" as CardPhase]))
-    );
+    setCardPhase(Object.fromEntries(plannedRounds.map((round) => [round.name, "placeholder" as CardPhase])));
     setSelectedAgentName(null);
     setInspectorTab("dossier");
     setCurrentPhaseOrder(0);
     setStatusTone("success");
     setStatusMessage(
       en
-        ? "The courtroom is arranging issue lanes. Plaintiff and defendant desks are now on standby."
-        : "法庭正在编排争点车道，原被告席已待命。"
+        ? "The courtroom is arranging the three-seat stage and issue lanes."
+        : "法庭正在排布三席舞台、争点车道与本轮卷宗。"
     );
 
     try {
       const response = await fetch("/api/trial/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ caseText: text, model: m, locale }),
+        body: JSON.stringify({ caseText: text, model: chosenModel, locale }),
       });
 
       if (!response.ok || !response.body) {
@@ -343,87 +453,83 @@ export default function CourtroomPage() {
 
         for (const item of parsed.events) {
           if (item.event === "summary") {
-            const data = item.data as { totalAgents?: number };
+            setStatusTone("success");
             setStatusMessage(
               en
-                ? `Connected ${data.totalAgents || 6} hearing phases (MVP). Stream ready.`
-                : `已连接 ${data.totalAgents || 6} 个庭审阶段（MVP 六阶段）。流式输出已就绪。`
+                ? "Six MVP phases are ready. The hearing will now advance seat by seat."
+                : "六阶段庭审已就绪，接下来会按席位依次推进。"
             );
-            setStatusTone("success");
+            continue;
           }
 
           if (item.event === "agent-start") {
             const data = item.data as AgentPayload;
-            const meta = plannedRounds.find((r) => r.name === data.name);
-            if (meta) {
-              setCurrentPhaseOrder(meta.order);
-            }
-            setAgents((prev) => ({
-              ...prev,
+            const meta = plannedRounds.find((round) => round.name === data.name);
+            if (meta) setCurrentPhaseOrder(meta.order);
+            setAgents((current) => ({
+              ...current,
               [data.name]: {
                 ...data,
                 content: "",
               },
             }));
-            setCardPhase((prev) => ({ ...prev, [data.name]: "streaming" }));
+            setCardPhase((current) => ({ ...current, [data.name]: "streaming" }));
             setSelectedAgentName(data.name);
+            setStatusTone("success");
             setStatusMessage(
               en
-                ? `${data.name} is drafting this round.`
-                : `${data.name} 正在撰写本轮输出。`
+                ? `${data.name} is preparing this courtroom round.`
+                : `${data.name} 正在生成本轮发言。`
             );
+            continue;
           }
 
           if (item.event === "agent-delta") {
             const data = item.data as { name: string; chunk: string };
-            setAgents((prev) => {
-              const cur = prev[data.name];
-              if (!cur) return prev;
+            setAgents((current) => {
+              const existing = current[data.name];
+              if (!existing) return current;
               return {
-                ...prev,
+                ...current,
                 [data.name]: {
-                  ...cur,
-                  content: (cur.content || "") + (data.chunk || ""),
+                  ...existing,
+                  content: `${existing.content || ""}${data.chunk || ""}`,
                 },
               };
             });
+            continue;
           }
 
           if (item.event === "agent-complete") {
             const data = item.data as AgentPayload;
-            setAgents((prev) => ({ ...prev, [data.name]: data }));
-            setCardPhase((prev) => ({ ...prev, [data.name]: "done" }));
-            if (selectedAgentName === data.name) {
-              /* inspector updates via agents state */
-            }
+            setAgents((current) => ({ ...current, [data.name]: data }));
+            setCardPhase((current) => ({ ...current, [data.name]: "done" }));
+            setSelectedAgentName(data.name);
+            continue;
           }
 
           if (item.event === "complete") {
-            const data = item.data as {
-              agents?: TranscriptItem[];
-              structuredReview?: unknown;
-            };
+            const data = item.data as { agents?: TranscriptItem[]; structuredReview?: unknown };
             if (Array.isArray(data.agents)) {
-              setGrowthStore((prev) => recordGrowthSnapshot(data.agents!, prev));
-              const snap = buildReviewSnapshot(
+              setGrowthStore((current) => recordGrowthSnapshot(data.agents!, current));
+              const snapshot = buildReviewSnapshot(
                 text,
                 data.agents,
-                m,
+                chosenModel,
                 data.structuredReview,
-                courtCaseId,
+                caseIdParam || null,
                 locale,
                 MODEL_DEFAULT
               );
-              persistReview(snap);
+              persistReview(snapshot);
               setHasArchive(true);
             }
             setCurrentPhaseOrder(phaseDefinitions.length);
-            setStatusMessage(
-              en
-                ? "The hearing is complete. Review archive updated."
-                : "庭审已结束，归档已更新。"
-            );
             setStatusTone("success");
+            setStatusMessage(
+              en ? "The hearing is complete and has been archived." : "本场庭审已结束，并已写入归档。"
+            );
+            continue;
           }
 
           if (item.event === "error") {
@@ -432,417 +538,700 @@ export default function CourtroomPage() {
           }
         }
       }
-    } catch (e) {
+    } catch (error) {
       setStatusTone("error");
-      setStatusMessage(String(e instanceof Error ? e.message : e));
+      setStatusMessage(String(error instanceof Error ? error.message : error));
     } finally {
       setRunning(false);
     }
-  }, [caseText, courtCaseId, en, locale, model]);
+  }, [caseIdParam, caseText, en, locale, model]);
 
-  useEffect(() => {
-    setActions(null);
-    return () => setActions(null);
-  }, [setActions]);
+  const phaseMeta = useMemo(() => {
+    if (!currentPhaseOrder) {
+      return {
+        title: en ? "Awaiting hearing" : "等待开庭",
+        hint: en
+          ? "Load a docket, verify evidence, then start the six-phase adversarial hearing."
+          : "先确认卷宗、争点与证据，再开始六阶段对抗式庭审。",
+      };
+    }
+    const phase = phaseDefinitions.find((item) => item.order === currentPhaseOrder);
+    if (!phase) {
+      return {
+        title: en ? "Hearing completed" : "庭审完成",
+        hint: en
+          ? "Use the right dossier to inspect the final round, growth snapshot, and prompt lineage."
+          : "可在右侧卷宗查看最终轮次、成长快照与提示链。",
+      };
+    }
+    return {
+      title: en ? phase.phaseEn : phase.phase,
+      hint: en ? phase.hintEn : phase.hint,
+    };
+  }, [currentPhaseOrder, en]);
 
-  const selectedAgent = selectedAgentName ? agents[selectedAgentName] : null;
+  const phaseProgress = (Math.max(currentPhaseOrder, 0) / phaseDefinitions.length) * 100;
+  const activeSeat: SeatKey | null =
+    plannedRounds.find((round) => round.order === currentPhaseOrder)?.column || null;
 
-  const profileForInspector = useCallback(
-    (agentName: string) => {
-      if (agentName.includes("Plaintiff")) return getProfileSnapshot("plaintiff", growthStore);
-      if (agentName.includes("Defendant")) return getProfileSnapshot("defendant", growthStore);
-      return getProfileSnapshot("judge", growthStore);
-    },
-    [growthStore]
+  const rounds = useMemo(
+    () =>
+      plannedRounds.map((round) => ({
+        ...round,
+        agent: agents[round.name] || null,
+        status: cardPhase[round.name] || "placeholder",
+        active: currentPhaseOrder === round.order,
+      })),
+    [agents, cardPhase, currentPhaseOrder]
   );
+
+  const selectedAgent =
+    (selectedAgentName ? agents[selectedAgentName] : null) ||
+    rounds.find((round) => round.status === "streaming")?.agent ||
+    [...rounds].reverse().find((round) => round.agent)?.agent ||
+    null;
+
+  const selectedRound = selectedAgent
+    ? rounds.find((round) => round.name === selectedAgent.name) || null
+    : null;
+
+  const selectedProfile = useMemo(() => {
+    if (!selectedAgent) return null;
+    if (selectedAgent.name.includes("Plaintiff")) return getProfileSnapshot("plaintiff", growthStore);
+    if (selectedAgent.name.includes("Defendant")) return getProfileSnapshot("defendant", growthStore);
+    return getProfileSnapshot("judge", growthStore);
+  }, [growthStore, selectedAgent]);
+
+  const scoreCards = useMemo(() => buildRoundScore(selectedAgent, locale), [selectedAgent, locale]);
 
   const statusStyles =
     statusTone === "success"
-      ? { fg: "#285943", bg: "rgba(40,89,67,0.06)", border: "rgba(40,89,67,0.12)" }
+      ? { fg: "#285943", bg: "rgba(40,89,67,0.08)", border: "rgba(40,89,67,0.15)" }
       : statusTone === "error"
-        ? { fg: "#8f2323", bg: "rgba(143,35,35,0.06)", border: "rgba(143,35,35,0.12)" }
-        : { fg: "#6c5446", bg: "rgba(255,244,228,0.55)", border: "rgba(56,31,16,0.08)" };
-
-  const hasCompletedHearing = growthStore.plaintiff.totalHearings > 0;
+        ? { fg: "#8f2323", bg: "rgba(143,35,35,0.08)", border: "rgba(143,35,35,0.15)" }
+        : { fg: "#6c5446", bg: "rgba(255,248,235,0.68)", border: "rgba(56,31,16,0.1)" };
 
   return (
-    <div className="flex flex-col gap-0 min-h-0 -mx-6 md:-mx-8 w-[calc(100%+3rem)] md:w-[calc(100%+4rem)] max-w-none">
-      <div className="flex flex-col lg:flex-row min-h-[min(88vh,960px)] border border-[rgba(56,31,16,0.1)] rounded-[24px] overflow-hidden bg-[rgba(255,240,220,0.42)] shadow-[var(--shadow)]">
-        <aside className="w-full lg:w-[min(100%,320px)] xl:w-[340px] shrink-0 border-b lg:border-b-0 lg:border-r border-[rgba(56,31,16,0.08)] bg-[rgba(242,236,223,0.38)] flex flex-col min-h-0 lg:max-h-[min(92vh,960px)] lg:sticky lg:top-3">
-          <div className="p-4 sm:p-5 space-y-4 flex-1 overflow-y-auto custom-scroll min-h-0">
-            <div className="px-0.5">
-              <h2 className="font-display text-2xl font-bold text-[#26170f] border-b border-[#a78342]/35 pb-2 mb-1">{en ? "Case docket" : "案件卷宗"}</h2>
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#a78342] mt-2">
-                {en ? "Case fields (data) + stream payload" : "案件字段（数据）与送入流式庭审的案情全文"}
+    <div className="w-[calc(100%+2rem)] md:w-[calc(100%+3rem)] max-w-none -mx-4 md:-mx-6">
+      <div className="grid gap-0 overflow-hidden rounded-[30px] border border-[rgba(56,31,16,0.1)] bg-[linear-gradient(180deg,rgba(255,250,242,0.95),rgba(246,236,222,0.86))] shadow-[var(--shadow)] lg:grid-cols-[312px_minmax(0,1fr)_380px]">
+        <aside className="border-b border-[rgba(56,31,16,0.08)] bg-[rgba(248,241,230,0.82)] lg:border-r lg:border-b-0">
+          <div className="flex h-full max-h-[min(90vh,980px)] flex-col">
+            <div className="border-b border-[rgba(56,31,16,0.08)] px-5 py-5">
+              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+                {en ? "Docket & evidence" : "卷宗与证据"}
+              </p>
+              <h2 className="font-display text-[30px] font-bold leading-none text-ink">
+                {en ? "Courtroom hall" : "庭审大厅"}
+              </h2>
+              <p className="mt-3 text-[13px] leading-6 text-muted">
+                {en
+                  ? "Left for docket control, center for the live three-seat stage, right for counsel dossier."
+                  : "左侧处理卷宗与证据，中间是三席庭审舞台，右侧展开卷宗、成长与提示链。"}
               </p>
             </div>
 
-            {courtCaseId && caseLoadState === "loading" ? (
-              <p className="text-[12px] text-[#6c5446]">{en ? "Loading case…" : "正在加载案件…"}</p>
-            ) : null}
-            {courtCaseId && caseLoadState === "notfound" ? (
-              <p className="text-[12px] text-[#8f2323]">{en ? "Invalid case link. Paste materials below or pick a case in Matters." : "案件不存在。请直接在下方粘贴案情，或从「我的纠纷」选择案件。"}</p>
-            ) : null}
-
-            {loadedCase && caseLoadState === "ok" ? (
-              <details className="parchment-card rounded-[20px] p-4 group">
-                <summary className="cursor-pointer list-none font-display text-base font-bold text-[#26170f] flex items-center justify-between gap-2">
-                  <span>{en ? "Linked case (fields)" : "关联案件与结构化字段"}</span>
-                  <span className="text-[10px] text-[#a78342] font-bold uppercase group-open:hidden">{en ? "Expand" : "展开"}</span>
-                  <span className="text-[10px] text-[#a78342] font-bold uppercase hidden group-open:inline">{en ? "Collapse" : "收起"}</span>
-                </summary>
-                <div className="mt-3 space-y-3 pt-2 border-t border-[rgba(167,131,66,0.2)]">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-display text-[15px] font-bold text-[#26170f] leading-tight">{loadedCase.title || loadedCase.id}</div>
-                      <div className="text-[11px] text-[#6c5446] mt-1">
-                        {loadedCase.caseType}
-                        {loadedCase.createdAt ? (
-                          <span className="ml-2 opacity-80">{formatCaseDate(loadedCase.createdAt, !en)}</span>
-                        ) : null}
-                      </div>
-                      <div className="text-[10px] font-mono text-[#6c5446] mt-1 break-all">caseId: {loadedCase.id}</div>
-                    </div>
-                    <Link
-                      to={`/matters?tab=cases&caseId=${encodeURIComponent(loadedCase.id)}`}
-                      className="shrink-0 text-[10px] font-bold uppercase px-2.5 py-1 rounded-full border border-[rgba(56,31,16,0.12)] bg-[rgba(255,248,235,0.6)] hover:bg-[rgba(255,240,220,0.85)]"
-                    >
-                      {en ? "Edit" : "编辑"}
-                    </Link>
-                  </div>
-                  <div className="space-y-2">
-                    <CaseFieldBlock label={en ? "Summary" : "案情摘要"} value={loadedCase.summary} />
-                    <CaseFieldBlock label={en ? "Plaintiff claim" : "原告诉求"} value={loadedCase.plaintiffClaim} />
-                    <CaseFieldBlock label={en ? "Defendant direction" : "被告答辩方向"} value={loadedCase.defendantDirection} />
-                    <CaseFieldBlock label={en ? "Evidence notes" : "证据材料摘要"} value={loadedCase.evidenceNotes} />
-                  </div>
-                  {!loadedCase.summary?.trim() &&
-                  !loadedCase.plaintiffClaim?.trim() &&
-                  !loadedCase.defendantDirection?.trim() &&
-                  !loadedCase.evidenceNotes?.trim() ? (
-                    <p className="text-[11px] text-[#6c5446]">
-                      {en
-                        ? "No structured fields; use caseText below."
-                        : "未填结构化字段；正文见下方 caseText。"}
+            <div className="custom-scroll flex-1 space-y-5 overflow-y-auto px-5 py-5">
+              <section className="rounded-[24px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.8)] p-4">
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
+                      {en ? "Case docket" : "案件 / 卷宗"}
                     </p>
+                    <h3 className="mt-1 font-display text-[22px] font-bold text-ink">
+                      {loadedCase?.title || (en ? "Unlinked hearing" : "未绑定案件")}
+                    </h3>
+                  </div>
+                  {caseIdParam ? (
+                    <span className="rounded-full border border-[rgba(56,31,16,0.1)] bg-white/60 px-3 py-1 text-[10px] font-mono text-muted">
+                      {caseIdParam}
+                    </span>
                   ) : null}
                 </div>
-              </details>
-            ) : !courtCaseId ? (
-              <p className="text-[12px] leading-6 text-[#6c5446] rounded-[18px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,248,235,0.35)] px-4 py-3">
-                {en
-                  ? "No caseId in URL. Paste materials below, or open this page from Matters / Consult with a case link so structured fields load from the server."
-                  : "当前未带案件深链。可直接在下方粘贴案情；从「我的纠纷」或咨询页带 caseId 进入可加载服务端已保存的标题与结构化字段。"}
-              </p>
-            ) : null}
-
-            <section className="parchment-card rounded-[22px] p-4">
-              <h4 className="text-[11px] tracking-[0.2em] uppercase text-[#a78342] font-bold mb-1">
-                {en ? "Hearing payload (caseText)" : "送入庭审的案情全文（caseText）"}
-              </h4>
-              <p className="text-[10px] leading-4 text-[#6c5446] mb-2">
-                {en
-                  ? "Sent to POST /api/trial/stream. This run only."
-                  : "提交至流式庭审；仅本场有效，案情持久化在「我的纠纷」。"}
-              </p>
-              <p className="text-[10px] text-[#6c5446] mb-2">
-                {en ? (
-                  <>
-                    Model and language:{" "}
-                    <Link to="/settings" className="font-bold text-accent underline-offset-2 hover:underline">
-                      Settings
-                    </Link>
-                    .
-                  </>
-                ) : (
-                  <>
-                    推理模型与语言（locale）请在{" "}
-                    <Link to="/settings" className="font-bold text-accent underline-offset-2 hover:underline">
-                      设置
-                    </Link>
-                    中配置。
-                  </>
-                )}
-              </p>
-              <textarea
-                value={caseText}
-                onChange={(e) => setCaseText(e.target.value)}
-                className="w-full custom-scroll bg-[rgba(255,250,240,0.55)] rounded-[18px] border border-[rgba(56,31,16,0.1)] p-3 text-[13px] leading-relaxed text-[#26170f] focus:ring-2 focus:ring-[#8f2323]/20 min-h-[120px] max-h-[220px] shadow-sm"
-                placeholder={en ? "Case narrative for this hearing…" : "粘贴或编辑送入庭审的全文…"}
-              />
-            </section>
-
-            <section
-              className="p-3 rounded-[14px] text-[12px] leading-snug border"
-              style={{ color: statusStyles.fg, background: statusStyles.bg, borderColor: statusStyles.border }}
-            >
-              {statusMessage}
-            </section>
-
-            {hasCompletedHearing ? (
-              <details className="parchment-card rounded-[18px] p-3">
-                <summary className="cursor-pointer text-[10px] font-bold uppercase text-[#a78342]">
-                  {en ? "Counsel snapshots" : "律师进化快照"}
-                </summary>
-                <div className="space-y-2 mt-2 pt-2 border-t border-[rgba(56,31,16,0.06)]">
-                  {(["plaintiff", "defendant"] as const).map((side) => {
-                    const p = getProfileSnapshot(side, growthStore);
-                    return (
-                      <article key={side} className="profile-mini rounded-[14px] border border-[rgba(56,31,16,0.08)] p-3 bg-[rgba(255,248,235,0.4)]">
-                        <div className="text-[9px] uppercase tracking-[0.12em] text-[#6c5446] mb-0.5">
-                          {side === "plaintiff" ? (en ? "Plaintiff" : "原告") : en ? "Defendant" : "被告"}
+                {caseLoadState === "loading" ? (
+                  <p className="text-[12px] text-muted">{en ? "Loading case record…" : "正在加载案件记录…"}</p>
+                ) : null}
+                {loadedCase ? (
+                  <div className="space-y-3">
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                      <div className="rounded-[18px] bg-[rgba(255,246,232,0.72)] p-3">
+                        <div className="text-[10px] uppercase tracking-[0.16em] text-muted">
+                          {en ? "Case type" : "案型"}
                         </div>
-                        <div className="font-display text-base font-bold text-[#26170f]">{p.version}</div>
-                        <div className="text-[10px] text-[#6c5446] mt-1 line-clamp-2">{p.latestReason}</div>
-                      </article>
+                        <div className="mt-1 text-[14px] font-bold text-ink">{loadedCase.caseType || "—"}</div>
+                      </div>
+                      <div className="rounded-[18px] bg-[rgba(255,246,232,0.72)] p-3">
+                        <div className="text-[10px] uppercase tracking-[0.16em] text-muted">
+                          {en ? "Created" : "创建时间"}
+                        </div>
+                        <div className="mt-1 text-[14px] font-bold text-ink">
+                          {formatCaseDate(loadedCase.createdAt, locale)}
+                        </div>
+                      </div>
+                    </div>
+                    {loadedCase.summary ? (
+                      <div className="rounded-[18px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,252,246,0.78)] p-3">
+                        <div className="mb-1 text-[10px] uppercase tracking-[0.16em] text-muted">
+                          {en ? "Summary" : "案情摘要"}
+                        </div>
+                        <p className="text-[13px] leading-6 text-ink">{loadedCase.summary}</p>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="text-[13px] leading-6 text-muted">
+                    {en
+                      ? "No case is linked yet. Paste materials below or enter from Matters to load structured fields."
+                      : "当前没有绑定案件。你可以直接在下方粘贴案情，或从“我的纠纷”带着 caseId 进入。"}
+                  </p>
+                )}
+              </section>
+
+              <section className="rounded-[24px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.8)] p-4">
+                <div className="mb-3 flex items-center gap-2">
+                  <iconify-icon icon="lucide:scan-search" className="text-[18px] text-gold" />
+                  <h3 className="font-display text-[22px] font-bold text-ink">
+                    {en ? "Issue digest" : "争点速览"}
+                  </h3>
+                </div>
+                <div className="space-y-2">
+                  {issueItems.map((item, index) => (
+                    <div
+                      key={`${item}-${index}`}
+                      className="rounded-[16px] border border-[rgba(167,131,66,0.18)] bg-[rgba(255,247,232,0.86)] px-3 py-3 text-[13px] leading-6 text-ink"
+                    >
+                      <span className="mr-2 font-mono text-[11px] text-gold">0{index + 1}</span>
+                      {item}
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="rounded-[24px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.8)] p-4">
+                <div className="mb-3 flex items-center gap-2">
+                  <iconify-icon icon="lucide:paperclip" className="text-[18px] text-gold" />
+                  <h3 className="font-display text-[22px] font-bold text-ink">
+                    {en ? "Evidence selection" : "证据勾选"}
+                  </h3>
+                </div>
+                <div className="space-y-2">
+                  {evidenceItems.map((item) => {
+                    const active = selectedEvidenceIds.includes(item.id);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => toggleEvidence(item.id)}
+                        className={`flex w-full items-start gap-3 rounded-[16px] border px-3 py-3 text-left transition ${
+                          active
+                            ? "border-[#a78342]/35 bg-[rgba(167,131,66,0.1)]"
+                            : "border-[rgba(56,31,16,0.08)] bg-[rgba(255,252,246,0.82)] hover:bg-[rgba(255,246,232,0.88)]"
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] ${
+                            active
+                              ? "border-[#a78342] bg-[#a78342] text-white"
+                              : "border-[rgba(56,31,16,0.18)] bg-white/80 text-transparent"
+                          }`}
+                          aria-hidden
+                        >
+                          •
+                        </span>
+                        <span className="text-[13px] leading-6 text-ink">{item.label}</span>
+                      </button>
                     );
                   })}
                 </div>
-              </details>
-            ) : null}
-          </div>
-          <div className="shrink-0 z-10 border-t border-[rgba(167,131,66,0.3)] bg-[rgba(255,248,235,0.95)] backdrop-blur-sm p-3 flex flex-col gap-2 shadow-[0_-4px_16px_rgba(56,31,16,0.06)]">
-            <button
-              type="button"
-              disabled={running}
-              onClick={cycleSample}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full border border-[rgba(63,42,29,0.18)] text-xs font-bold tracking-wide text-ink/90 hover:bg-[rgba(255,248,235,0.95)] disabled:opacity-50"
-            >
-              <iconify-icon icon="lucide:files" className="text-sm" />
-              {en ? "Load sample text" : "载入示例案情"}
-            </button>
-            <button
-              type="button"
-              disabled={running}
-              onClick={runTrial}
-              className="w-full px-5 py-2.5 rounded-full bg-accent text-white text-xs font-bold tracking-wide shadow-md hover:opacity-95 disabled:opacity-50"
-            >
-              {en ? "Start hearing" : "开始庭审"}
-            </button>
-            {hasArchive ? (
-              <Link
-                to="/review"
-                className="w-full text-center px-4 py-2.5 rounded-full border border-accent/35 bg-accent/8 text-xs font-bold tracking-wide text-accent hover:bg-accent/12"
+              </section>
+
+              <section className="rounded-[24px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.8)] p-4">
+                <div className="mb-3 flex items-center gap-2">
+                  <iconify-icon icon="lucide:file-pen-line" className="text-[18px] text-gold" />
+                  <h3 className="font-display text-[22px] font-bold text-ink">
+                    {en ? "Hearing payload" : "庭审输入"}
+                  </h3>
+                </div>
+                <p className="mb-3 text-[12px] leading-6 text-muted">
+                  {en
+                    ? "This full text is sent to POST /api/trial/stream for the current run."
+                    : "这里的全文会作为当前这场庭审发送给 POST /api/trial/stream。"}
+                </p>
+                <textarea
+                  value={caseText}
+                  onChange={(event) => setCaseText(event.target.value)}
+                  placeholder={en ? "Paste or edit hearing materials…" : "粘贴或编辑本场庭审案情…"}
+                  className="custom-scroll min-h-[180px] w-full resize-y rounded-[18px] border border-[rgba(56,31,16,0.1)] bg-[rgba(255,252,246,0.84)] px-4 py-3 text-[13px] leading-6 text-ink shadow-[inset_0_1px_2px_rgba(56,31,16,0.04)]"
+                />
+              </section>
+
+              <section
+                className="rounded-[22px] border px-4 py-4 text-[13px] leading-6"
+                style={{
+                  color: statusStyles.fg,
+                  background: statusStyles.bg,
+                  borderColor: statusStyles.border,
+                }}
               >
-                {en ? "Archive" : "查看庭审归档"}
-              </Link>
-            ) : null}
+                {statusMessage}
+              </section>
+            </div>
+
+            <div className="space-y-2 border-t border-[rgba(56,31,16,0.08)] bg-[rgba(255,248,235,0.92)] px-5 py-4">
+              <button
+                type="button"
+                disabled={running}
+                onClick={cycleSample}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[rgba(56,31,16,0.12)] bg-white/60 px-4 py-3 text-[12px] font-bold text-ink hover:bg-white disabled:opacity-50"
+              >
+                <iconify-icon icon="lucide:files" />
+                {en ? "Load sample docket" : "载入示例卷宗"}
+              </button>
+              <button
+                type="button"
+                disabled={running}
+                onClick={() => void runTrial()}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-3 text-[12px] font-bold text-white shadow-md hover:opacity-95 disabled:opacity-50"
+              >
+                <iconify-icon icon="lucide:play-circle" />
+                {running ? (en ? "Hearing in progress…" : "庭审进行中…") : en ? "Start hearing" : "开始庭审"}
+              </button>
+              {hasArchive ? (
+                <Link
+                  to={caseIdParam ? `/review?caseId=${encodeURIComponent(caseIdParam)}` : "/review"}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#a78342]/28 bg-[#a78342]/10 px-4 py-3 text-[12px] font-bold text-[#8f2323] hover:bg-[#a78342]/14"
+                >
+                  <iconify-icon icon="lucide:archive" />
+                  {en ? "Open archive" : "查看庭审归档"}
+                </Link>
+              ) : null}
+            </div>
           </div>
         </aside>
 
-        <div className="flex-1 flex min-h-0 min-w-0 flex-col lg:flex-row">
-          <main className="flex-1 flex flex-col overflow-hidden min-h-0 bg-[rgba(255,248,235,0.28)]">
-            <section className="px-4 py-4 border-b border-[rgba(167,131,66,0.22)] bg-[rgba(255,248,235,0.72)] shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] shrink-0">
-              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-3">
+        <main className="min-w-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.58),rgba(255,248,235,0.1)_38%),linear-gradient(180deg,rgba(255,250,245,0.82),rgba(244,234,220,0.72))]">
+          <div className="custom-scroll flex max-h-[min(90vh,980px)] flex-col overflow-y-auto">
+            <section className="border-b border-[rgba(56,31,16,0.08)] px-5 py-5 md:px-7">
+              <div className="mb-5 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#a78342]">
-                    {en ? "Phase" : "当前阶段"}
-                  </div>
-                  <div className="mt-1 font-display text-2xl sm:text-[28px] font-bold text-[#26170f] leading-none">{phaseMeta.title}</div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+                    {en ? "Live adversarial stage" : "实时对抗舞台"}
+                  </p>
+                  <h2 className="mt-2 font-display text-[34px] font-bold leading-none text-ink">{phaseMeta.title}</h2>
                 </div>
-                <p className="max-w-[520px] text-[11px] sm:text-[12px] leading-5 text-[#6c5446]">{phaseMeta.hint}</p>
+                <p className="max-w-[540px] text-[14px] leading-7 text-muted">{phaseMeta.hint}</p>
               </div>
-              <div className="flex items-center gap-4">
-                <div className="flex-1 h-2.5 rounded-full bg-[rgba(167,131,66,0.14)] overflow-hidden ring-1 ring-[rgba(167,131,66,0.12)]">
+
+              <div className="rounded-[22px] border border-[rgba(167,131,66,0.18)] bg-[rgba(255,249,240,0.84)] p-4">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
+                    {en ? "Phase progress" : "阶段进度"}
+                  </div>
+                  <div className="text-[11px] font-mono text-[#8f2323]">
+                    {Math.max(currentPhaseOrder, 0)} / {phaseDefinitions.length}
+                  </div>
+                </div>
+                <div className="mb-4 h-2 overflow-hidden rounded-full bg-[rgba(167,131,66,0.12)]">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#a78342] to-[#8f2323] transition-all duration-300"
-                    style={{ width: `${phaseBarPct}%` }}
+                    className="h-full rounded-full bg-[linear-gradient(90deg,#a78342,#8f2323)] transition-all duration-300"
+                    style={{ width: `${phaseProgress}%` }}
                   />
+                </div>
+                <div className="grid gap-2 md:grid-cols-3 xl:grid-cols-6">
+                  {phaseDefinitions.map((phase) => {
+                    const active = currentPhaseOrder === phase.order;
+                    const done = currentPhaseOrder > phase.order;
+                    return (
+                      <div
+                        key={phase.order}
+                        className={`rounded-[16px] border px-3 py-3 transition ${
+                          active
+                            ? "border-[#a78342]/45 bg-[rgba(167,131,66,0.12)] shadow-[0_8px_20px_rgba(167,131,66,0.12)]"
+                            : done
+                              ? "border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.88)]"
+                              : "border-[rgba(56,31,16,0.06)] bg-[rgba(255,255,255,0.55)] opacity-75"
+                        }`}
+                      >
+                        <div className="mb-1 text-[10px] font-mono text-gold">0{phase.order}</div>
+                        <div className="text-[12px] font-bold text-ink">{en ? phase.phaseEn : phase.phase}</div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </section>
 
-            <div className="flex-1 min-h-0 overflow-y-auto custom-scroll">
-              <div className="max-w-3xl mx-auto px-3 sm:px-5 py-4 space-y-4 pb-8">
-                <p className="text-center text-[10px] uppercase tracking-[0.15em] text-[#a78342]/90 font-bold">
-                  {en ? "Hearing timeline (6 steps)" : "庭审时间线（六步 · 劳动仲裁式）"}
-                </p>
-                {plannedRounds.map((round) => {
-                  const agent = agents[round.name];
-                  const phase = boardStarted ? cardPhase[round.name] || "placeholder" : null;
-                  const isSel = selectedAgentName === round.name;
-                  const isRuling = round.order === 6;
-                  const activeHere = currentPhaseOrder === round.order && currentPhaseOrder > 0;
+            <section className="border-b border-[rgba(56,31,16,0.08)] px-5 py-5 md:px-7">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
+                    {en ? "Three-seat courtroom" : "三席法庭"}
+                  </p>
+                  <h3 className="mt-1 font-display text-[28px] font-bold text-ink">
+                    {en ? "Courtroom stage" : "庭审舞台"}
+                  </h3>
+                </div>
+                <div className="rounded-full border border-[rgba(56,31,16,0.08)] bg-white/65 px-4 py-2 text-[11px] text-muted">
+                  {activeSeat
+                    ? `${en ? "Active seat" : "当前席位"} · ${seatCopy[activeSeat][locale].title}`
+                    : en
+                      ? "Ready for hearing"
+                      : "待开庭"}
+                </div>
+              </div>
+
+              <div className="grid gap-4 xl:grid-cols-3">
+                {(["plaintiff", "bench", "defendant"] as SeatKey[]).map((seat) => {
+                  const active = activeSeat === seat;
+                  const copy = seatCopy[seat][locale];
                   return (
-                    <div
-                      key={round.name}
-                      className={`relative pl-3 sm:pl-4 border-l-2 ${activeHere ? "border-[#a78342]" : "border-[rgba(167,131,66,0.25)]"} ${
-                        isRuling ? "pt-1" : ""
-                      }`}
+                    <article
+                      key={seat}
+                      className={`rounded-[28px] border px-5 py-5 transition ${toneClasses(seat, active)}`}
                     >
-                      <div className="absolute -left-[5px] top-5 h-2 w-2 rounded-full bg-[#a78342]/80 ring-2 ring-[rgba(255,248,235,0.95)]" aria-hidden />
-                      <div
-                        className={`rounded-[22px] border transition ${
-                          isRuling ? "border-[#a78342]/45 bg-[rgba(167,131,66,0.07)] shadow-[0_2px_12px_rgba(167,131,66,0.12)]" : "border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.35)]"
-                        } ${activeHere ? "ring-2 ring-[#a78342]/25" : ""}`}
-                      >
-                        <button
-                          type="button"
-                          tabIndex={0}
-                          onClick={() => {
-                            if (agent) {
-                              setSelectedAgentName(round.name);
-                              setInspectorTab("dossier");
-                            }
-                          }}
-                          className={`timeline-card w-full text-left parchment-card rounded-[22px] p-4 sm:p-5 transition ${
-                            agent ? `cursor-pointer ${getToneClass(round.name, agent.verdict)}` : "opacity-95"
-                          } ${phase === "streaming" ? "streaming border-[#8f2323]/25" : ""} ${
-                            isSel ? "is-selected ring-2 ring-[#a78342]/35" : ""
-                          } border-0 bg-transparent shadow-none`}
-                        >
-                          <div className="flex flex-wrap items-center gap-2 mb-2">
-                            <span className="text-[10px] font-mono font-bold text-[#a78342]/80">/{String(round.order).padStart(2, "0")}</span>
-                            <span
-                              className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                                round.column === "plaintiff"
-                                  ? "bg-[#8f2323]/10 text-[#8f2323]"
-                                  : round.column === "defendant"
-                                    ? "bg-[#285943]/10 text-[#285943]"
-                                    : "bg-[#a78342]/12 text-[#a78342]"
-                              }`}
-                            >
-                              {sideBadge(round.column, !en)}
-                            </span>
-                            {isRuling ? (
-                              <span className="text-[9px] font-bold uppercase text-[#a78342] border border-[#a78342]/35 px-2 py-0.5 rounded-full">
-                                {en ? "Bench ruling" : "法官决断"}
-                              </span>
-                            ) : null}
-                            <span className="ml-auto">
-                              {!boardStarted || phase === null ? (
-                                <span className="status-badge status-pending">—</span>
-                              ) : phase === "placeholder" ? (
-                                <span className="status-badge status-pending">{en ? "Wait" : "待开始"}</span>
-                              ) : phase === "streaming" ? (
-                                <span className="status-badge status-live">Live</span>
-                              ) : (
-                                <span className="status-badge status-done">{agent?.verdict ? (en ? "Ruling" : "裁判") : en ? "Done" : "完成"}</span>
-                              )}
-                            </span>
-                          </div>
-                          <div className="text-[10px] font-bold uppercase text-[#6c5446]/70 mb-1">{round.phase}</div>
-                          <h3 className="font-display text-lg sm:text-xl font-bold mb-1.5 text-[#26170f]">{round.name}</h3>
-                          <p className="text-[12px] leading-6 text-[#6c5446] mb-2">{round.role}</p>
-                          {phase === "placeholder" && boardStarted && (
-                            <div className="stream-skeleton space-y-2">
-                              <div className="stream-line h-2 bg-[rgba(56,31,16,0.08)] rounded" />
-                              <div className="stream-line h-2 bg-[rgba(56,31,16,0.08)] rounded w-4/5" />
-                            </div>
-                          )}
-                          {agent && phase !== "placeholder" && (
-                            <div className="agent-content text-[13px] sm:text-[14px] text-[#26170f] pt-1 border-t border-[rgba(56,31,16,0.06)] mt-2">
-                              {agent.blocks &&
-                              (agent.blocks.claim ||
-                                agent.blocks.evidence ||
-                                agent.blocks.attack ||
-                                agent.blocks.response ||
-                                agent.blocks.followUp) ? (
-                                <RoundBlocks blocks={agent.blocks} />
-                              ) : (
-                                <p className="preview-content whitespace-pre-wrap">{getPreviewText(agent.content)}</p>
-                              )}
-                            </div>
-                          )}
-                        </button>
+                      <div className="mb-4 flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">{copy.role}</p>
+                          <h4 className="mt-2 font-display text-[26px] font-bold text-ink">{copy.title}</h4>
+                        </div>
+                        <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[rgba(56,31,16,0.08)] bg-white/70 text-[18px] text-ink">
+                          <iconify-icon icon={copy.icon} />
+                        </span>
                       </div>
-                    </div>
+                      <p className="text-[13px] leading-6 text-muted">{copy.note}</p>
+                      <div className="mt-5 flex items-center gap-2">
+                        <span
+                          className={`h-2.5 w-2.5 rounded-full ${
+                            active ? "bg-[#8f2323] shadow-[0_0_0_6px_rgba(143,35,35,0.14)]" : "bg-[rgba(56,31,16,0.16)]"
+                          }`}
+                        />
+                        <span className="text-[12px] font-bold text-ink">
+                          {active ? (en ? "Current speaker side" : "当前重点席位") : en ? "Standby" : "待命"}
+                        </span>
+                      </div>
+                    </article>
                   );
                 })}
               </div>
-            </div>
-          </main>
+            </section>
 
-          <aside className="w-full lg:w-[420px] xl:w-[458px] shrink-0 border-t lg:border-t-0 lg:border-l border-[rgba(167,131,66,0.18)] bg-[rgba(242,236,223,0.42)] backdrop-blur-xl flex flex-col max-h-[50vh] lg:max-h-none min-h-0">
-            <header className="p-6 border-b border-[rgba(56,31,16,0.08)] shrink-0 bg-[rgba(255,248,235,0.55)]">
-              <h2 className="font-display text-2xl font-bold text-[#26170f] mb-4 border-b border-[#a78342]/25 pb-2">{en ? "Counsel dossier" : "律师卷宗"}</h2>
-              <div className="inline-flex w-full rounded-md bg-[rgba(56,31,16,0.06)] p-1 gap-0 shadow-[inset_0_1px_2px_rgba(56,31,16,0.06)]">
-                {(["dossier", "growth", "prompt-chain"] as const).map((tab) => (
+            <section className="px-5 py-5 md:px-7">
+              <div className="mb-5 flex items-end justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
+                    {en ? "Round stream" : "轮次卡片流"}
+                  </p>
+                  <h3 className="mt-1 font-display text-[28px] font-bold text-ink">
+                    {en ? "Structured hearing rounds" : "结构化庭审轮次"}
+                  </h3>
+                </div>
+                <div className="text-[11px] text-muted">
+                  {en ? "Five-block courtroom cards" : "按“主张 / 证据 / 攻击 / 回应 / 追问”展开"}
+                </div>
+              </div>
+
+              <div className="space-y-4 pb-6">
+                {rounds.map((round) => {
+                  const accent =
+                    round.column === "plaintiff"
+                      ? "bg-[#8f2323]"
+                      : round.column === "defendant"
+                        ? "bg-[#285943]"
+                        : "bg-[#a78342]";
+                  const selected = selectedAgent?.name === round.name;
+                  const cardTone = toneClasses(round.column, round.active || selected);
+                  const hasBlocks = Boolean(
+                    round.agent?.blocks &&
+                      Object.values(round.agent.blocks).some((value) => String(value || "").trim())
+                  );
+                  return (
+                    <article
+                      key={round.name}
+                      className={`rounded-[28px] border p-5 transition ${cardTone} ${
+                        round.status === "streaming" ? "animate-pulse" : ""
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => round.agent && setSelectedAgentName(round.name)}
+                        className="block w-full text-left"
+                      >
+                        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <div className="mb-2 flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-[11px] text-gold">/{String(round.order).padStart(2, "0")}</span>
+                              <span className="rounded-full border border-[rgba(56,31,16,0.1)] bg-white/70 px-3 py-1 text-[10px] font-bold uppercase text-muted">
+                                {sideBadge(round.column, locale)}
+                              </span>
+                              <span className="rounded-full border border-[rgba(56,31,16,0.08)] bg-white/70 px-3 py-1 text-[10px] text-muted">
+                                {round.phase}
+                              </span>
+                            </div>
+                            <h4 className="font-display text-[26px] font-bold text-ink">{round.name}</h4>
+                            <p className="mt-2 max-w-[680px] text-[13px] leading-6 text-muted">{round.role}</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {round.status === "streaming" ? (
+                              <span className="rounded-full border border-[#8f2323]/20 bg-[#8f2323]/10 px-3 py-1 text-[10px] font-bold uppercase text-[#8f2323]">
+                                {en ? "Live" : "直播中"}
+                              </span>
+                            ) : round.agent ? (
+                              <span className="rounded-full border border-[#285943]/20 bg-[#285943]/10 px-3 py-1 text-[10px] font-bold uppercase text-[#285943]">
+                                {en ? "Done" : "已完成"}
+                              </span>
+                            ) : (
+                              <span className="rounded-full border border-[rgba(56,31,16,0.08)] bg-white/65 px-3 py-1 text-[10px] font-bold uppercase text-muted">
+                                {en ? "Pending" : "待执行"}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {round.status === "placeholder" && !round.agent ? (
+                          <div className="grid gap-3 md:grid-cols-2">
+                            {[1, 2, 3, 4].map((index) => (
+                              <div
+                                key={index}
+                                className="h-[92px] rounded-[18px] border border-dashed border-[rgba(56,31,16,0.08)] bg-white/35"
+                              />
+                            ))}
+                          </div>
+                        ) : hasBlocks && round.agent ? (
+                          <div className="grid gap-3 xl:grid-cols-2">
+                            {Object.entries(roundLabels).map(([key, label]) => {
+                              const value = String(round.agent?.blocks?.[key] || "").trim();
+                              if (!value) return null;
+                              return (
+                                <RoundBlock
+                                  key={`${round.name}-${key}`}
+                                  label={label}
+                                  value={value}
+                                  accent={accent}
+                                />
+                              );
+                            })}
+                          </div>
+                        ) : round.agent ? (
+                          <div className="rounded-[18px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,252,246,0.84)] p-4 text-[14px] leading-7 text-ink whitespace-pre-wrap">
+                            {previewText(round.agent.content, 520)}
+                          </div>
+                        ) : null}
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        </main>
+
+        <aside className="border-t border-[rgba(56,31,16,0.08)] bg-[rgba(246,239,228,0.86)] lg:border-l lg:border-t-0">
+          <div className="flex h-full max-h-[min(90vh,980px)] flex-col">
+            <div className="border-b border-[rgba(56,31,16,0.08)] px-5 py-5">
+              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+                {en ? "Counsel dossier" : "右侧卷宗"}
+              </p>
+              <h2 className="font-display text-[30px] font-bold leading-none text-ink">
+                {selectedRound?.name || (en ? "Select a round" : "选择轮次")}
+              </h2>
+              <p className="mt-3 text-[13px] leading-6 text-muted">
+                {en
+                  ? "Inspect dossier, growth snapshot, prompt lineage, and reading scores for the selected round."
+                  : "查看所选轮次的卷宗、成长快照、提示链和阅读辅助评分。"}
+              </p>
+            </div>
+            <div className="border-b border-[rgba(56,31,16,0.08)] px-5 py-4">
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  ["dossier", en ? "Dossier" : "卷宗"],
+                  ["growth", en ? "Growth" : "成长"],
+                  ["prompts", en ? "Prompt chain" : "提示链"],
+                  ["score", en ? "Scoring" : "评分"],
+                ].map(([key, label]) => (
                   <button
-                    key={tab}
+                    key={key}
                     type="button"
                     disabled={!selectedAgent}
-                    onClick={() => setInspectorTab(tab)}
-                    className={`inspector-tab flex-1 min-w-0 rounded-[6px] px-2 py-2 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide transition ${
-                      inspectorTab === tab
-                        ? "is-active bg-[rgba(255,250,240,0.95)] text-accent shadow-sm border border-[rgba(143,35,35,0.12)]"
-                        : "text-[#6c5446] border border-transparent hover:bg-[rgba(255,250,240,0.45)]"
+                    onClick={() => setInspectorTab(key as "dossier" | "growth" | "prompts" | "score")}
+                    className={`rounded-[16px] border px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.12em] transition ${
+                      inspectorTab === key
+                        ? "border-[#8f2323]/18 bg-[#8f2323]/10 text-[#8f2323]"
+                        : "border-[rgba(56,31,16,0.08)] bg-white/55 text-muted hover:bg-white"
                     } disabled:opacity-40`}
                   >
-                    {tab === "dossier" ? (en ? "Dossier" : "卷宗") : tab === "growth" ? (en ? "Growth" : "成长") : en ? "Prompts" : "提示链"}
+                    {label}
                   </button>
                 ))}
               </div>
-            </header>
-            <div className="flex-1 overflow-y-auto p-6 custom-scroll min-h-0 text-[13px] text-[#26170f]">
+            </div>
+            <div className="custom-scroll flex-1 overflow-y-auto px-5 py-5">
               {!selectedAgent ? (
-                <div className="h-full flex flex-col items-center justify-center text-center opacity-50 gap-3 py-12">
-                  <iconify-icon icon="lucide:scroll-text" className="text-4xl" />
-                  <p>{en ? "Select a card to inspect prompts and growth." : "点击左侧卡片查看提示词与成长卷宗。"}</p>
+                <div className="flex h-full flex-col items-center justify-center rounded-[26px] border border-dashed border-[rgba(56,31,16,0.12)] bg-[rgba(255,250,240,0.55)] px-6 py-12 text-center">
+                  <iconify-icon icon="lucide:scroll-text" className="mb-4 text-[44px] text-gold" />
+                  <p className="text-[14px] leading-7 text-muted">
+                    {en
+                      ? "Start the hearing or click any round card to inspect the selected counsel dossier."
+                      : "开始庭审，或点击任一轮次卡片查看对应席位的卷宗。"}
+                  </p>
                 </div>
               ) : inspectorTab === "dossier" ? (
                 <div className="space-y-4">
-                  <div className="flex flex-wrap gap-2">
-                    <span className="px-2 py-1 rounded-full border border-[#8f2323]/20 bg-[#8f2323]/5 text-[10px] font-bold text-[#8f2323]">
-                      {selectedAgent.phase}
-                    </span>
-                    <span className="px-2 py-1 rounded-full border text-[10px]">{selectedAgent.model}</span>
+                  <div className="rounded-[24px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.8)] p-4">
+                    <div className="mb-3 flex flex-wrap items-center gap-2">
+                      <span className="rounded-full border border-[rgba(56,31,16,0.08)] bg-white/70 px-3 py-1 text-[10px] font-bold uppercase text-muted">
+                        {selectedAgent.phase}
+                      </span>
+                      <span className="rounded-full border border-[rgba(56,31,16,0.08)] bg-white/70 px-3 py-1 text-[10px] font-mono text-muted">
+                        {selectedAgent.model || model}
+                      </span>
+                    </div>
+                    <p className="text-[14px] leading-7 text-ink">{selectedAgent.role}</p>
                   </div>
-                  <p className="text-[14px] leading-7 font-medium">{selectedAgent.role}</p>
-                  {selectedAgent.blocks && <RoundBlocks blocks={selectedAgent.blocks} />}
-                  <pre className="code-block text-[12px] p-4 rounded-[16px] bg-[#26170f]/[0.03] whitespace-pre-wrap border border-[rgba(38,23,15,0.05)]">
-                    {selectedAgent.content || (en ? "No content." : "尚无内容。")}
-                  </pre>
+
+                  {selectedAgent.blocks &&
+                  Object.values(selectedAgent.blocks).some((value) => String(value || "").trim()) ? (
+                    <div className="grid gap-3">
+                      {Object.entries(roundLabels).map(([key, label]) => {
+                        const value = String(selectedAgent.blocks?.[key] || "").trim();
+                        if (!value) return null;
+                        return (
+                          <RoundBlock
+                            key={`inspector-${key}`}
+                            label={label}
+                            value={value}
+                            accent={
+                              selectedRound?.column === "defendant"
+                                ? "bg-[#285943]"
+                                : selectedRound?.column === "plaintiff"
+                                  ? "bg-[#8f2323]"
+                                  : "bg-[#a78342]"
+                            }
+                          />
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="rounded-[24px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.8)] p-4">
+                      <pre className="whitespace-pre-wrap text-[13px] leading-7 text-ink">
+                        {selectedAgent.content || (en ? "No content yet." : "暂时还没有内容。")}
+                      </pre>
+                    </div>
+                  )}
+
+                  {loadedCase ? (
+                    <div className="rounded-[24px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.8)] p-4">
+                      <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
+                        {en ? "Linked case fields" : "关联案件字段"}
+                      </div>
+                      <div className="space-y-3 text-[13px] leading-6 text-ink">
+                        {loadedCase.plaintiffClaim ? (
+                          <div>
+                            <div className="text-[11px] font-bold text-muted">
+                              {en ? "Plaintiff claim" : "申请人请求"}
+                            </div>
+                            <p>{loadedCase.plaintiffClaim}</p>
+                          </div>
+                        ) : null}
+                        {loadedCase.defendantDirection ? (
+                          <div>
+                            <div className="text-[11px] font-bold text-muted">
+                              {en ? "Defendant direction" : "被申请人答辩方向"}
+                            </div>
+                            <p>{loadedCase.defendantDirection}</p>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               ) : inspectorTab === "growth" ? (
-                (() => {
-                  const prof = profileForInspector(selectedAgent.name);
-                  return (
-                    <div className="space-y-4">
-                      <p className="text-[11px] uppercase text-[#a78342] font-bold">{en ? "Growth" : "成长档案"}</p>
-                      <p className="text-[#6c5446]">{prof.specialty}</p>
-                      <p className="text-[12px] text-[#6c5446]">{prof.latestReason}</p>
+                selectedProfile ? (
+                  <div className="space-y-4">
+                    <div className="rounded-[24px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.8)] p-4">
+                      <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
+                        {en ? "Version" : "当前版本"}
+                      </div>
+                      <h3 className="font-display text-[28px] font-bold text-ink">{selectedProfile.version}</h3>
+                      <p className="mt-3 text-[13px] leading-6 text-muted">{selectedProfile.specialty}</p>
+                    </div>
+                    <div className="rounded-[24px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.8)] p-4">
+                      <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
+                        {en ? "Latest reason" : "最近胜因 / 败因"}
+                      </div>
+                      <p className="text-[13px] leading-6 text-ink">{selectedProfile.latestReason}</p>
+                    </div>
+                    <div className="rounded-[24px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.8)] p-4">
+                      <div className="mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
+                        {en ? "Tactics" : "策略沉淀"}
+                      </div>
                       <div className="flex flex-wrap gap-2">
-                        {prof.tactics.map((t, i) => (
-                          <span key={i} className="px-2 py-1 rounded-full bg-[#a78342]/10 text-[10px] text-[#a78342] border border-[#a78342]/20">
-                            {t}
+                        {selectedProfile.tactics.map((item, index) => (
+                          <span
+                            key={`${item}-${index}`}
+                            className="rounded-full border border-[rgba(167,131,66,0.24)] bg-[rgba(167,131,66,0.1)] px-3 py-1.5 text-[11px] font-bold text-[#8f2323]"
+                          >
+                            {item}
                           </span>
                         ))}
                       </div>
                     </div>
-                  );
-                })()
-              ) : (
+                  </div>
+                ) : null
+              ) : inspectorTab === "prompts" ? (
                 <div className="space-y-4">
-                  <p className="text-[11px] uppercase text-[#a78342] font-bold">{en ? "Prompt chain" : "提示链"}</p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="rounded-[24px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.8)] p-4">
+                    <div className="mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
+                      {en ? "Context lineage" : "上下文继承"}
+                    </div>
                     {(selectedAgent.prompts?.contextSources || []).length ? (
-                      selectedAgent.prompts!.contextSources!.map((s, i) => (
-                        <span key={i} className="px-2 py-1 rounded-md bg-[#26170f]/5 text-[10px] border border-[rgba(38,23,15,0.05)]">
-                          {s}
-                        </span>
-                      ))
+                      <div className="flex flex-wrap gap-2">
+                        {selectedAgent.prompts?.contextSources?.map((source, index) => (
+                          <span
+                            key={`${source}-${index}`}
+                            className="rounded-full border border-[rgba(56,31,16,0.08)] bg-white/75 px-3 py-1 text-[11px] font-mono text-muted"
+                          >
+                            {source}
+                          </span>
+                        ))}
+                      </div>
                     ) : (
-                      <span className="text-[#6c5446] text-[12px] italic">{en ? "No inherited context." : "本轮无继承上下文。"}</span>
+                      <p className="text-[13px] leading-6 text-muted">
+                        {en ? "This round started without inherited context." : "本轮没有继承上轮上下文。"}
+                      </p>
                     )}
                   </div>
-                  <div>
-                    <h3 className="text-[11px] font-bold text-[#a78342] mb-2">System</h3>
-                    <pre className="code-block text-[11px] p-3 rounded-[12px] bg-[#26170f]/[0.03] whitespace-pre-wrap max-h-[200px] overflow-auto">
-                      {selectedAgent.prompts?.systemPrompt || ""}
+                  <div className="rounded-[24px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.8)] p-4">
+                    <div className="mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-gold">System prompt</div>
+                    <pre className="custom-scroll max-h-[260px] overflow-auto whitespace-pre-wrap rounded-[18px] bg-[rgba(38,23,15,0.04)] p-4 text-[12px] leading-6 text-ink">
+                      {selectedAgent.prompts?.systemPrompt || (en ? "No system prompt." : "暂无系统提示词。")}
                     </pre>
                   </div>
-                  <div>
-                    <h3 className="text-[11px] font-bold text-[#a78342] mb-2">User</h3>
-                    <pre className="code-block text-[11px] p-3 rounded-[12px] bg-[#26170f]/[0.03] whitespace-pre-wrap max-h-[200px] overflow-auto">
-                      {selectedAgent.prompts?.userPrompt || ""}
+                  <div className="rounded-[24px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.8)] p-4">
+                    <div className="mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-gold">User prompt</div>
+                    <pre className="custom-scroll max-h-[260px] overflow-auto whitespace-pre-wrap rounded-[18px] bg-[rgba(38,23,15,0.04)] p-4 text-[12px] leading-6 text-ink">
+                      {selectedAgent.prompts?.userPrompt || (en ? "No user prompt." : "暂无用户提示词。")}
                     </pre>
                   </div>
                 </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="rounded-[24px] border border-[rgba(56,31,16,0.08)] bg-[rgba(255,250,240,0.8)] p-4">
+                    <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
+                      {en ? "Reading aid only" : "仅作阅读辅助"}
+                    </div>
+                    <p className="text-[13px] leading-6 text-muted">
+                      {en
+                        ? "These scores are inferred from the visible blocks and prompt lineage, not from any formal model evaluation."
+                        : "这些分数只是根据当前卡片结构和提示链做的阅读辅助，不代表正式模型评测。"}
+                    </p>
+                  </div>
+                  {scoreCards.map((item) => (
+                    <MetricBar key={item.label} label={item.label} note={item.note} value={item.value} />
+                  ))}
+                </div>
               )}
             </div>
-          </aside>
-        </div>
+          </div>
+        </aside>
       </div>
     </div>
   );
